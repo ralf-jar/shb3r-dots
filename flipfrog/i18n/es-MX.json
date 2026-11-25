@@ -544,6 +544,7 @@
   {"modulo": "sistema", "codigo": "iconos_workspaces", "texto": "Iconos en Workspaces"},
   {"modulo": "sistema", "codigo": "agrupar_apps", "texto": "Agrupar apps"},
   {"modulo": "sistema", "codigo": "compactar_workspaces", "texto": "Compactar workspaces"},
+  {"modulo": "sistema", "codigo": "workspaces_ocultos", "texto": "Iconos de Workspace Ocultos"},
   {"modulo": "sistema", "codigo": "metricas_uso", "texto": "Métricas de Uso"},
   {"modulo": "sistema", "codigo": "modo_islas", "texto": "Modo Islas"},
   {"modulo": "sistema", "codigo": "no_molestar", "texto": "No Molestar"},

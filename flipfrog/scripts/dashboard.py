@@ -69,6 +69,7 @@ PANEL_TOGGLE_BUILDERS = [
     build_workspaces_toggle,
     build_workspace_icons_toggle,
     build_compact_workspaces_toggle,
+    build_hidden_workspaces_toggle,
     build_group_apps_toggle,
     build_flipnote_frog_toggle,
     build_network_icon_toggle,

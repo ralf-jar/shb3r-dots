@@ -125,6 +125,29 @@ tooltip label {
     background-color: @mybackgroundhover;
 }
 
+/* ---- Workspaces ocultos (cápsula) ----
+   Isla a la izquierda de la ranita, invisible hasta pasar el mouse. */
+#ws-hidden {
+    margin: 0 15px 0 14px;
+    background-color: transparent;
+    transition: background-color 200ms ease;
+}
+
+#ws-hidden.hover {
+    background-color: @mybarbackground;
+}
+
+#ws-hidden #workspaces,
+#ws-hidden #taskbar {
+    opacity: 0;
+    transition: opacity 200ms ease;
+}
+
+#ws-hidden.hover #workspaces,
+#ws-hidden.hover #taskbar {
+    opacity: 1;
+}
+
 /* ---- Reloj ---- */
 #clock {
     padding: 0 15px;
