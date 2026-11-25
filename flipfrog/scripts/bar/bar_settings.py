@@ -26,6 +26,7 @@ DEFAULTS = {
     "ws_icons": True,
     "group_apps": False,
     "compact_ws": False,
+    "hide_ws": False,
     "sysmon": False,
     "bandcamp": False,
     "bluetooth": True,

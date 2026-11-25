@@ -175,6 +175,20 @@ class BarWindow(Gtk.Window):
         bar_modules.track_hover(hover, box)
         return hover, box
 
+    @staticmethod
+    def _hidden_workspaces(workspaces):
+        """Cápsula con "Iconos de Workspace Ocultos": isla aparte a la
+        izquierda de la ranita, visible solo con el mouse encima (mismo
+        criterio que #right-cluster)."""
+        box = Gtk.Box(spacing=0)
+        box.set_name("ws-hidden")
+        _add_class(box, "pill")
+        box.pack_start(workspaces, False, False, 0)
+        hover = Gtk.EventBox()
+        hover.add(box)
+        bar_modules.track_hover(hover, box)
+        return hover
+
     def _build_islas(self, state):
         root = Gtk.Box(spacing=SPACING)
         left = Gtk.Box(spacing=SPACING)
@@ -221,7 +235,10 @@ class BarWindow(Gtk.Window):
         if state["frog"]:
             core.pack_start(bar_modules.frog_module(self._scale())[0], False, False, 0)
         workspaces = self._workspaces(state)
-        if workspaces is not None:
+        hidden_ws = None
+        if workspaces is not None and state["hide_ws"]:
+            hidden_ws = self._hidden_workspaces(workspaces)
+        elif workspaces is not None:
             core.pack_start(workspaces, False, False, 0)
         core.pack_start(bar_modules.clock_module()[0], False, False, 0)
         if state["bandcamp"]:
@@ -234,6 +251,8 @@ class BarWindow(Gtk.Window):
             box, styled = bar_modules.sysmon_module()
             _add_class(styled, "pill")
             left.pack_start(box, False, False, 0)
+        if hidden_ws is not None:
+            left.pack_start(hidden_ws, False, False, 0)
 
         right = Gtk.Box(spacing=SPACING)
         right.set_halign(Gtk.Align.START)

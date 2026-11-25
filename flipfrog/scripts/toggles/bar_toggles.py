@@ -38,6 +38,7 @@ build_workspaces_toggle = _builder("workspaces", "espacios_trabajo", ("icons", "
 build_workspace_icons_toggle = _builder("ws_icons", "iconos_workspaces", ("icons", "workspace_icons.svg"))
 build_group_apps_toggle = _builder("group_apps", "agrupar_apps", ("icons", "group_apps.svg"))
 build_compact_workspaces_toggle = _builder("compact_ws", "compactar_workspaces", ("icons", "compact_workspaces.svg"))
+build_hidden_workspaces_toggle = _builder("hide_ws", "workspaces_ocultos", ("icons", "workspaces.svg"))
 build_layout_mode_toggle = _builder("layout", "modo_islas", ("icons", "layout_mode.svg"),
                                     to_setting=lambda state: "islas" if state else "capsula",
                                     from_setting=lambda value: value == "islas")
