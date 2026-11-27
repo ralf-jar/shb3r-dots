@@ -17,6 +17,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import threading
 import time
 import unicodedata
@@ -270,7 +271,8 @@ def cover_for(path):
         return cached if os.path.getsize(cached) else _folder_cover(os.path.dirname(path))
 
     os.makedirs(ART_CACHE_DIR, exist_ok=True)
-    tmp = cached + ".tmp.jpg"
+    fd, tmp = tempfile.mkstemp(prefix=key + ".", suffix=".tmp.jpg", dir=ART_CACHE_DIR)
+    os.close(fd)
     try:
         subprocess.run(
             ["ffmpeg", "-v", "quiet", "-y", "-i", path, "-an", "-frames:v", "1",
@@ -278,14 +280,18 @@ def cover_for(path):
             timeout=TIMEOUT * 2)
     except (OSError, subprocess.TimeoutExpired):
         pass
-    if os.path.exists(tmp) and os.path.getsize(tmp):
-        os.replace(tmp, cached)
-        return cached
     try:
+        if os.path.getsize(tmp):
+            os.replace(tmp, cached)
+            return cached
         os.remove(tmp)
     except OSError:
         pass
-    open(cached, "wb").close()
+    if not os.path.exists(cached):
+        try:
+            open(cached, "wb").close()
+        except OSError:
+            pass
     return _folder_cover(os.path.dirname(path))
 
 
