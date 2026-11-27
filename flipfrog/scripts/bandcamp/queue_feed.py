@@ -348,6 +348,13 @@ class LocalFeed:
             key = local_library.URL_PREFIX + path
             items[key] = (os.path.basename(path) if rel != "." else os.path.basename(self.root), files)
             order.append(key)
+        all_files = [f for _, files in folders for f in files]
+        for name, artist, files in local_library.group_albums(all_files, folders):
+            if q and not local_library.fuzzy_match(q, f"{name} {artist}"):
+                continue
+            key = local_library.URL_PREFIX + self.root + "#album=" + local_library.normalize(f"{name} {artist}")
+            items[key] = (f"{name} · {artist}" if artist else name, files)
+            order.append(key)
         self._items = items
         self._order = order
         self._special = special
