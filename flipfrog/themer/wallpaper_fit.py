@@ -10,7 +10,9 @@ Ajustes en themer/wallpaper-fit.json (un escritor: el popup), en
 capa de encima en Ajustar/Doble capa), "feather" (% de sus bordes que
 se degradan), "shadow" (opacidad de su sombra), y en Doble capa
 "back": "color" + "color": "#rrggbb" para un color sólido atrás en vez
-de la imagen desenfocada (solo se guardan con color)}; además
+de la imagen desenfocada (solo se guardan con color) y "dim_target":
+"front"/"both" para oscurecer la capa de encima o las dos (sin la clave,
+solo la de atrás)}; además
 "detect_palette", el switch de sacar la paleta del tema del fondo. Un archivo sin ajustes usa el de siempre (rellenar
 centrado), así que el ajuste también vale cuando lo pone un tema.
 
@@ -40,6 +42,7 @@ FIT_FILE = os.path.join(THEMER_DIR, "wallpaper-fit.json")
 RENDER_CACHE = os.path.expanduser("~/.cache/flipfrog-wallpaper-fit")
 
 MODES = ("fill", "fit", "blur", "stretch", "center")
+DIM_TARGETS = ("back", "front", "both")
 DEFAULT_BLUR = 3.0     # sigma en % del ancho de la salida
 DEFAULT_DIM = 30       # % de oscurecido de la capa de atrás
 DEFAULT_SIZE = 100     # % del tamaño máximo de la imagen en Ajustar/Doble capa
@@ -181,7 +184,15 @@ def normalized(setting):
         color = str(setting.get("color", ""))
         out["back"] = "color"
         out["color"] = color.lower() if HEX_RE.match(color) else "#000000"
+    if setting.get("dim_target") in ("front", "both"):
+        out["dim_target"] = setting["dim_target"]
     return out
+
+
+def dims(setting):
+    """(oscurecer atrás, oscurecer encima) de un ajuste normalizado."""
+    target = setting.get("dim_target", "back")
+    return target in ("back", "both"), target in ("front", "both")
 
 
 def hex_rgb(color):
@@ -265,8 +276,14 @@ def filter_graph(setting, src_w, src_h, out_w, out_h, video=False):
     # Oscurecer (lut sobre la luma) y desenfocar a tamaño reducido; en RGB
     # y a tamaño completo un video de fondo usaba ~3 núcleos. Una imagen
     # se queda en RGB (yuv420 suaviza el color de los bordes).
+    k = max(0.0, 1 - s["dim"] / 100)
+    dim_back, dim_front = dims(s) if mode == "blur" and s["dim"] else (False, False)
+    dim = (f"lutyuv=y=val*{k:.3f}" if video
+           else f"lutrgb=r=val*{k:.3f}:g=val*{k:.3f}:b=val*{k:.3f}")
     if mode == "blur" and s.get("back") == "color":
         r, g, b = hex_rgb(s["color"])
+        if dim_back:
+            r, g, b = (round(c * k) for c in (r, g, b))
         if video:
             yy, uu, vv = _yuv709(r, g, b)
             back = f"lutyuv=y={yy}:u={uu}:v={vv}"
@@ -274,14 +291,13 @@ def filter_graph(setting, src_w, src_h, out_w, out_h, video=False):
             back = f"lutrgb=r={r}:g={g}:b={b}"
     elif mode == "blur":
         sigma = max(0.1, s["blur"] * out_w / 100 / BLUR_SCALE)
-        k = max(0.0, 1 - s["dim"] / 100)
-        dim = (f"lutyuv=y=val*{k:.3f}" if video
-               else f"lutrgb=r=val*{k:.3f}:g=val*{k:.3f}:b=val*{k:.3f}")
-        back = f"gblur=sigma={sigma:.2f},{dim}"
+        back = f"gblur=sigma={sigma:.2f}" + (f",{dim}" if dim_back else "")
     else:
         back = "lutyuv=y=16:u=128:v=128" if video else "lutrgb=r=0:g=0:b=0"
     fmt, over = ("yuv420p", "yuv420") if video else ("gbrp", "gbrp")
 
+    if dim_front:
+        scaler = f"{scaler},{dim}"
     front = f"[fgsrc]scale={fw}:{fh}:{scaler}[fg];"
     if feather:
         # Máscara: rectángulo blanco con borde negro, desenfocada a 1/4 y

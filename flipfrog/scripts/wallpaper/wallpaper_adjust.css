@@ -200,3 +200,8 @@ scale slider {
     background-color: @myforegroundhover;
     color: #111111;
 }
+
+/* Atrás | Encima | Ambas, debajo del control de oscurecer */
+.wa-slider .wa-segmented {
+    margin-top: 4px;
+}
