@@ -56,18 +56,28 @@ N_SWATCHES = 7
 MIN_CROP = 0.05
 MODE_LABELS = {
     "fill": t("fondo", "modo_rellenar"),
-    "fit": t("fondo", "modo_ajustar"),
     "blur": t("fondo", "modo_doble_capa"),
     "stretch": t("fondo", "modo_estirar"),
     "center": t("fondo", "modo_centrar"),
 }
 MODE_TIPS = {
     "fill": t("fondo", "tip_rellenar"),
-    "fit": t("fondo", "tip_ajustar"),
     "blur": t("fondo", "tip_doble_capa"),
     "stretch": t("fondo", "tip_estirar"),
     "center": t("fondo", "tip_centrar"),
 }
+
+
+# "Ajustar" (fit) se quitó del popup: es Doble capa con negro atrás.
+UI_MODES = tuple(m for m in fit.MODES if m != "fit")
+
+
+def _ui_setting(s):
+    """Un ajuste "fit" guardado (de antes o de otra máquina) se muestra como
+    su equivalente: Doble capa con color negro atrás."""
+    if s["mode"] == "fit":
+        s = dict(s, mode="blur", back="color", color="#000000")
+    return s
 
 
 def _rgb(name, fallback):
@@ -124,7 +134,7 @@ class WallpaperAdjust:
         for m in self.monitors:
             s = saved.get(m["name"])
             if s:
-                self.settings[m["name"]] = fit.normalized(s)
+                self.settings[m["name"]] = _ui_setting(fit.normalized(s))
             else:
                 self.settings[m["name"]] = fit.normalized(
                     {"mode": "fill", "crop": fit.cover_crop(self.src_w, self.src_h, m["width"], m["height"])})
@@ -210,7 +220,7 @@ class WallpaperAdjust:
         modes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         modes.set_name("wa-modes")
         self.mode_buttons = {}
-        for mode in fit.MODES:
+        for mode in UI_MODES:
             btn = Gtk.ToggleButton(label=MODE_LABELS[mode])
             btn.get_style_context().add_class("wa-mode")
             btn.get_child().set_xalign(0.0)
@@ -262,7 +272,7 @@ class WallpaperAdjust:
         options.pack_start(self._header(self._section(t("fondo", "seccion_opciones"))), False, False, 0)
         _w, self.palette_switch, _h = build_switch_row(
             options, svg_icon_image(DETECT_ICON, size=16), t("fondo", "detectar_paleta"),
-            bool(fit.get_option("detect_palette", False)), lambda _state: None)
+            False, lambda _state: None)  # siempre apagado al abrir
         _w.set_tooltip_text(t("fondo", "tip_detectar_paleta"))
         self.prerender_switch = None
         if wallpaper.is_video(self.path):
@@ -445,7 +455,7 @@ class WallpaperAdjust:
         self.color_value.set_text(s.get("color", "").upper())
         visible = {"blur": s["mode"] == "blur", "dim": s["mode"] == "blur"}
         for key in ("size", "feather", "shadow"):
-            visible[key] = s["mode"] in ("fit", "blur")
+            visible[key] = s["mode"] == "blur"
         # Atenuados, no ocultos: así el popup no cambia de alto con el modo.
         for key, box in self.slider_boxes.items():
             box.set_sensitive(visible[key])
@@ -996,8 +1006,6 @@ class WallpaperAdjust:
         detect = self.palette_switch.get_active()
         if self.prerender_switch is not None:
             fit.set_option("prerender_video", self.prerender_switch.get_active())
-        if bool(fit.get_option("detect_palette", False)) != detect:
-            fit.set_option("detect_palette", detect)
         settings = {}
         for m in self.monitors:
             s = fit.normalized(self.settings[m["name"]])
