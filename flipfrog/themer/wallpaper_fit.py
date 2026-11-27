@@ -25,6 +25,7 @@ doble capa en vivo: ~2 núcleos). Switch "prerender_video", prendido por
 defecto.
 
     wallpaper_fit.py encode <video>
+    wallpaper_fit.py apply <fondo> [--palette x,y,w,h]   (botón Aplicar del popup)
 """
 
 import hashlib
@@ -479,6 +480,87 @@ def _encode_one(path, setting, src_size, out_w, out_h):
     return False
 
 
+def _apply_unit(path):
+    return "ff-wall-apply-" + hashlib.sha1(path.encode()).hexdigest()[:10]
+
+
+def _apply_result(path):
+    return f"/tmp/{_apply_unit(path)}.json"
+
+
+def start_apply(path, palette_box=None):
+    """Lanza `apply` como unidad transitoria (sigue aunque se cierre el
+    popup). Devuelve el nombre de la unidad."""
+    unit = _apply_unit(path)
+    try:
+        os.remove(_apply_result(path))
+    except FileNotFoundError:
+        pass
+    cmd = [sys.executable, os.path.realpath(__file__), "apply", path]
+    if palette_box:
+        cmd += ["--palette", ",".join(f"{v:.6f}" for v in palette_box)]
+    subprocess.run(["systemctl", "--user", "stop", f"{unit}.service"], timeout=15,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit}", *cmd],
+                   timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return unit
+
+
+def unit_running(unit):
+    out = subprocess.run(["systemctl", "--user", "is-active", f"{unit}.service"],
+                         capture_output=True, text=True, timeout=10).stdout.strip()
+    return out in ("active", "activating", "deactivating")
+
+
+def apply_result(path):
+    """Mensaje de error de la última `apply` de `path`, o None si salió bien."""
+    try:
+        with open(_apply_result(path)) as f:
+            return json.load(f).get("message")
+    except (OSError, ValueError):
+        return None
+
+
+def apply(path, palette_box=None):
+    """Aplicar desde el popup: primero todo lo que tarda (codificar el video
+    con su ajuste, renderizar, sacar la paleta) y al final, de una vez, el
+    fondo y los colores. Sin esto el fondo cambiaba dos veces (ajuste en
+    vivo y luego el video ya codificado) y los colores antes que el fondo."""
+    from i18n import t
+    import wallpaper
+    common.set_process_name("ff-wall-apply")
+    message = None
+    video = wallpaper.is_video(path)
+    if video and get_option("prerender_video", True):
+        # Esta misma corrida hace lo que haría la codificación de fondo.
+        subprocess.run(["systemctl", "--user", "stop", f"{_encode_unit(path)}.service"], timeout=15,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        _remove_partials(path)
+        jobs = pending_encode(path)
+        if jobs and not all(_encode_one(path, st, src, m["width"], m["height"]) for m, st, src in jobs):
+            message = t("fondo", "video_error", nombre=os.path.basename(path))
+        _prune_cache(VIDEO_CACHE, VIDEO_CACHE_MAX)
+    elif not video:
+        # Deja los renders en caché: `set` ya solo los muestra.
+        wallpaper.fitted_jobs(path, path)
+    colors = None
+    palette_detect = None
+    if palette_box:
+        sys.path.insert(0, os.path.join(THEMER_DIR, "..", "scripts", "theme"))
+        import palette_detect
+        still = wallpaper.first_frame(path) if video else path
+        colors, err = palette_detect.colors_from_image(still, box=palette_box) if still else (None, None)
+        if err:
+            message = err
+    # En su propio scope: mpvpaper no debe morir con esta unidad.
+    subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect",
+                    sys.executable, os.path.join(THEMER_DIR, "wallpaper.py"), "set", path],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if colors and not palette_detect.apply_colors(colors):
+        message = t("fondo", "error_recargar")
+    common.atomic_write(_apply_result(path), json.dumps({"message": message}) + "\n")
+
+
 def encode(path):
     from i18n import t
     common.set_process_name("ff-wall-encode")
@@ -502,5 +584,10 @@ def encode(path):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["encode"] and len(sys.argv) == 3:
         encode(os.path.abspath(os.path.expanduser(sys.argv[2])))
+    elif sys.argv[1:2] == ["apply"] and len(sys.argv) in (3, 5):
+        box = None
+        if len(sys.argv) == 5 and sys.argv[3] == "--palette":
+            box = [float(v) for v in sys.argv[4].split(",")]
+        apply(os.path.abspath(os.path.expanduser(sys.argv[2])), box)
     else:
-        sys.exit("uso: wallpaper_fit.py encode <video>")
+        sys.exit("uso: wallpaper_fit.py encode <video> | apply <fondo> [--palette x,y,w,h]")

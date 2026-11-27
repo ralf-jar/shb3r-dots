@@ -921,5 +921,6 @@
   {"modulo": "fondo", "codigo": "oscurecer_ambas", "texto": "Ambas"},
   {"modulo": "fondo", "codigo": "tip_oscurecer_atras", "texto": "Oscurece solo la capa de atrás (imagen desenfocada o color)"},
   {"modulo": "fondo", "codigo": "tip_oscurecer_encima", "texto": "Oscurece solo la imagen de encima"},
-  {"modulo": "fondo", "codigo": "tip_oscurecer_ambas", "texto": "Oscurece las dos capas por igual"}
+  {"modulo": "fondo", "codigo": "tip_oscurecer_ambas", "texto": "Oscurece las dos capas por igual"},
+  {"modulo": "fondo", "codigo": "renderizando", "texto": "Renderizando el video con el ajuste…"}
 ]

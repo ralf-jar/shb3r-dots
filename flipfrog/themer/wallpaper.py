@@ -138,20 +138,26 @@ def show_video(path):
     wallpaper_fit.start_encode(path)
 
 
-def show_fitted(path, source, options):
-    """Muestra `source` (el propio fondo, o un frame si `path` es video)
-    con el ajuste guardado para `path`: se renderiza cada salida antes de
-    mandar nada a awww, así la transición arranca igual en todas."""
+def fitted_jobs(path, source):
+    """[(salida o None = todas, imagen)] de `source` (el propio fondo, o un
+    frame si `path` es video) con el ajuste guardado para `path`."""
     plan = wallpaper_fit.plan(path)
     if not plan:
-        subprocess.run(["awww", "img", source, *options], check=False)
-        return
-    jobs = []
-    for m, s, _src in plan:
-        rendered = wallpaper_fit.render(source, s, m["width"], m["height"]) if s else None
-        jobs.append((m["name"], rendered or source))
+        return [(None, source)]
+    return [(m["name"], (wallpaper_fit.render(source, s, m["width"], m["height"]) if s else None) or source)
+            for m, s, _src in plan]
+
+
+def show_jobs(jobs, options):
     for output, image in jobs:
-        subprocess.run(["awww", "img", "-o", output, image, *options], check=False)
+        out = ["-o", output] if output else []
+        subprocess.run(["awww", "img", *out, image, *options], check=False)
+
+
+def show_fitted(path, source, options):
+    """Se renderiza cada salida antes de mandar nada a awww, así la
+    transición arranca igual en todas."""
+    show_jobs(fitted_jobs(path, source), options)
 
 
 def show_image(path):
@@ -167,24 +173,34 @@ def _frame_path(path):
     return os.path.join(FRAME_CACHE, hashlib.sha1(key).hexdigest() + ".png")
 
 
-def cache_frame(path):
+def first_frame(path):
+    """Primer cuadro del video (el que mpvpaper muestra al arrancar), en caché."""
     frame = _frame_path(path)
     if not os.path.isfile(frame):
         os.makedirs(FRAME_CACHE, exist_ok=True)
-        subprocess.Popen(["ffmpegthumbnailer", "-i", path, "-o", frame, "-s", "0"],
-                         start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-frames:v", "1", frame],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return frame if os.path.isfile(frame) else None
 
 
 def apply(path):
-    """Muestra `path` sin guardarlo."""
-    kill_mpvpaper()
+    """Muestra `path` sin guardarlo. Todo se prepara antes de quitar el
+    fondo anterior: un video deja su primer cuadro ya ajustado en awww
+    debajo, así mientras carga mpvpaper no se ve el fondo de antes."""
     ensure_awww_daemon()
     if is_video(path):
+        frame = first_frame(path)
+        if frame:
+            show_jobs(fitted_jobs(path, frame), AWWW_BASE + ["--transition-type", "none"])
+        kill_mpvpaper()
         show_video(path)
-        cache_frame(path)
     else:
-        show_image(path)
+        jobs = fitted_jobs(path, path)
+        kill_mpvpaper()
+        show_jobs(jobs, AWWW_OPTIONS)
 
 
 def freeze_active():
@@ -252,9 +268,6 @@ def restore():
     if not path:
         return
     if is_video(path):
-        frame = _frame_path(path)
-        if os.path.isfile(frame):
-            show_image_now(path, frame)
         apply(path)
     else:
         show_image_now(path)

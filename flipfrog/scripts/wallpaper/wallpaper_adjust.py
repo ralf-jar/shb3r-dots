@@ -17,6 +17,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 
 import cairo
 import gi
@@ -282,7 +283,14 @@ class WallpaperAdjust:
         cancel = Gtk.Button(label=t("fondo", "cancelar"))
         cancel.get_style_context().add_class("wa-tool")
         cancel.connect("clicked", lambda *_: self.window.destroy())
-        self.apply_btn = Gtk.Button(label=t("fondo", "aplicar"))
+        self.apply_btn = Gtk.Button()
+        apply_box = Gtk.Box(spacing=8)
+        apply_box.set_halign(Gtk.Align.CENTER)
+        self.apply_spinner = Gtk.Spinner()
+        self.apply_spinner.set_no_show_all(True)
+        apply_box.pack_start(self.apply_spinner, False, False, 0)
+        apply_box.pack_start(Gtk.Label(label=t("fondo", "aplicar")), False, False, 0)
+        self.apply_btn.add(apply_box)
         self.apply_btn.get_style_context().add_class("wa-apply")
         self.apply_btn.connect("clicked", self._on_apply)
         bottom.pack_end(self.apply_btn, False, False, 0)
@@ -983,41 +991,44 @@ class WallpaperAdjust:
             return
         self.applying = True
         self.apply_btn.set_sensitive(False)
-        self.status.set_text(t("fondo", "aplicando"))
+        self.apply_spinner.show()
+        self.apply_spinner.start()
         detect = self.palette_switch.get_active()
         if self.prerender_switch is not None:
             fit.set_option("prerender_video", self.prerender_switch.get_active())
+        if bool(fit.get_option("detect_palette", False)) != detect:
+            fit.set_option("detect_palette", detect)
         settings = {}
         for m in self.monitors:
             s = fit.normalized(self.settings[m["name"]])
             if not fit.is_default(s, (self.src_w, self.src_h), (m["width"], m["height"])):
                 settings[m["name"]] = s
+        rendering = (wallpaper.is_video(self.path) and bool(fit.get_option("prerender_video", True))
+                     and bool(settings))
+        self.status.set_text(t("fondo", "renderizando" if rendering else "aplicando"))
         # La paleta sale de lo que se ve en el monitor más ancho.
-        primary = self.settings[self.primary]["crop"]
-        threading.Thread(target=self._apply_worker, args=(settings, detect, primary), daemon=True).start()
+        box = self.settings[self.primary]["crop"] if detect else None
+        threading.Thread(target=self._apply_worker, args=(settings, box), daemon=True).start()
 
-    def _apply_worker(self, settings, detect, box):
+    def _apply_worker(self, settings, box):
+        """Todo lo hace la unidad `wallpaper_fit.py apply` (sigue aunque se
+        cierre el popup); aquí solo se espera a que termine."""
         fit.save(self.path, settings)
-        if bool(fit.get_option("detect_palette", False)) != detect:
-            fit.set_option("detect_palette", detect)
-        subprocess.run([sys.executable, os.path.join(THEMER_DIR, "wallpaper.py"), "set", self.path],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        message = None
-        if detect:
-            import palette_detect
-            colors, err = palette_detect.colors_from_image(self.still, box=box)
-            if err:
-                message = err
-            else:
-                # reload.sh hace hyprctl reload (click afuera sintético).
-                suppress_close(5)
-                if not palette_detect.apply_colors(colors):
-                    message = t("fondo", "error_recargar")
-        GLib.idle_add(self._applied, message)
+        unit = fit.start_apply(self.path, box)
+        deadline = time.time() + 3600
+        while time.time() < deadline:
+            # reload.sh (paleta) hace hyprctl reload: click afuera sintético.
+            suppress_close(5)
+            if not fit.unit_running(unit):
+                break
+            time.sleep(0.5)
+        GLib.idle_add(self._applied, fit.apply_result(self.path))
 
     def _applied(self, message):
         """La ventana sigue abierta para seguir ajustando."""
         self.applying = False
+        self.apply_spinner.stop()
+        self.apply_spinner.hide()
         self.apply_btn.set_sensitive(True)
         self.status.set_text(message or t("fondo", "aplicado"))
 
