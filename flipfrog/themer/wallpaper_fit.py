@@ -473,7 +473,11 @@ def encode(path):
     _prune_cache(VIDEO_CACHE, VIDEO_CACHE_MAX)
     import wallpaper
     if ok and wallpaper.current_path() == path:
-        subprocess.run([sys.executable, os.path.join(THEMER_DIR, "wallpaper.py"), "set", path])
+        # En su propio scope: al terminar esta unidad systemd mata lo que
+        # quede en su cgroup, y ahí quedaba el mpvpaper recién lanzado (se
+        # volvía a ver la imagen anterior de awww).
+        subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect",
+                        sys.executable, os.path.join(THEMER_DIR, "wallpaper.py"), "set", path])
     name = os.path.basename(path)
     subprocess.run(["notify-send", "-a", "flipfrog", t("fondo", "titulo"),
                     t("fondo", "video_listo" if ok else "video_error", nombre=name)])
