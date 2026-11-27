@@ -20,10 +20,15 @@ import subprocess
 import threading
 import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 
 AUDIO_EXTS = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wav", ".wma", ".webm"}
 COVER_NAMES = ("cover", "folder", "front", "album")
 ART_CACHE_DIR = os.path.expanduser("~/.cache/bandcamp-radio/local-art")
+TAGS_CACHE = os.path.expanduser("~/.cache/bandcamp-radio/local-tags.json")
+TAG_WORKERS = 8
+SYNC_PROBE_MAX = 40
+GENERIC_ALBUMS = {"unknown album", "unknown", "album desconocido", "desconocido", "untitled"}
 URL_PREFIX = "file://"
 ALL_SUFFIX = "#all"
 TIMEOUT = 5
@@ -32,6 +37,8 @@ FUZZY_RATIO = 0.8
 
 _scan_cache = {}
 _scan_lock = threading.Lock()
+_tags_lock = threading.Lock()
+_tags_warming = False
 
 
 def default_music_dir():
@@ -76,6 +83,114 @@ def _walk(root):
     return folders
 
 
+def _probe_album(path):
+    """(álbum, artista del álbum) de las etiquetas; ("", "") si no hay."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "quiet", "-print_format", "json",
+             "-show_entries", "format_tags=album,album_artist,artist", path],
+            capture_output=True, text=True, timeout=TIMEOUT)
+        tags = (json.loads(out.stdout or "{}").get("format") or {}).get("tags") or {}
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        return "", ""
+    tags = {k.lower(): (v or "").strip() for k, v in tags.items()}
+    return tags.get("album", ""), tags.get("album_artist") or tags.get("artist", "")
+
+
+def _read_tags_cache():
+    try:
+        with open(TAGS_CACHE) as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_tags_cache(cache):
+    os.makedirs(os.path.dirname(TAGS_CACHE), exist_ok=True)
+    tmp = f"{TAGS_CACHE}.{os.getpid()}.tmp"
+    with open(tmp, "w") as f:
+        json.dump(cache, f, ensure_ascii=False)
+    os.replace(tmp, TAGS_CACHE)
+
+
+def album_tags(files, probe_missing=True):
+    """{ruta: (álbum, artista)} desde la caché en disco (clave: ruta + mtime).
+    Las pistas sin caché se leen con ffprobe en paralelo; si son muchas
+    (primera vez: ~10 s para ~1400 pistas) y probe_missing es "auto", se
+    leen en segundo plano y este llamado devuelve solo lo ya cacheado."""
+    with _tags_lock:
+        cache = _read_tags_cache()
+        result, missing = {}, []
+        for path in files:
+            try:
+                mtime = os.path.getmtime(path)
+            except OSError:
+                continue
+            hit = cache.get(path)
+            if hit and hit[0] == mtime:
+                result[path] = (hit[1], hit[2])
+            else:
+                missing.append((path, mtime))
+        if not missing:
+            return result
+        if probe_missing == "auto" and len(missing) > SYNC_PROBE_MAX:
+            _warm_in_background(files)
+            return result
+        if not probe_missing:
+            return result
+        with ThreadPoolExecutor(TAG_WORKERS) as pool:
+            for (path, mtime), (album, artist) in zip(missing, pool.map(lambda m: _probe_album(m[0]), missing)):
+                cache[path] = [mtime, album, artist]
+                result[path] = (album, artist)
+        existing = set(files)
+        cache = {p: v for p, v in cache.items() if p in existing or os.path.exists(p)}
+        _write_tags_cache(cache)
+        return result
+
+
+def _warm_in_background(files):
+    global _tags_warming
+    if _tags_warming:
+        return
+    _tags_warming = True
+
+    def run():
+        global _tags_warming
+        try:
+            album_tags(files, probe_missing=True)
+        finally:
+            _tags_warming = False
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def group_albums(files, folders):
+    """[(nombre, artista, [archivos])] de los álbumes de las etiquetas con 2+
+    pistas que no coinciden exacto con una carpeta (esa ya es un ítem)."""
+    tags = album_tags(files, probe_missing="auto")
+    groups = {}
+    for path in files:
+        album, artist = tags.get(path, ("", ""))
+        if not album or normalize(album) in GENERIC_ALBUMS:
+            continue
+        main_artist = normalize(re.split(r"[,&;/]| feat\.? | ft\.? ", artist, maxsplit=1)[0]) if artist else ""
+        groups.setdefault((normalize(album), main_artist), []).append((path, album, artist))
+    folder_sets = {frozenset(fs) for _, fs in folders}
+    albums = []
+    for entries in groups.values():
+        paths = sorted((e[0] for e in entries), key=lambda p: title_from_path(p).lower())
+        if len(paths) < 2 or frozenset(paths) in folder_sets:
+            continue
+        names = [e[1] for e in entries]
+        artists = [e[2] for e in entries if e[2]]
+        name = max(set(names), key=names.count)
+        artist = max(set(artists), key=artists.count) if artists else ""
+        albums.append((name, artist, paths))
+    albums.sort(key=lambda a: (normalize(a[1]), normalize(a[0])))
+    return albums
+
+
 def normalize(text):
     """Minúsculas, sin acentos, puntuación como espacio."""
     text = unicodedata.normalize("NFKD", text.casefold())
@@ -98,7 +213,7 @@ def fuzzy_match(query, text):
     q, t = normalize(query), normalize(text)
     if not q:
         return True
-    if q in t:
+    if q in t or q.replace(" ", "") in t.replace(" ", ""):
         return True
     words = t.split()
     return all(_word_match(tok, words) for tok in q.split())
