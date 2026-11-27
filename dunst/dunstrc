@@ -26,7 +26,7 @@
     horizontal_padding = 25
     text_icon_padding = 0
     frame_width = 0
-    frame_color = "#a6a6a6"
+    frame_color = "#806041"
     gap_size = 10
     separator_color = frame
     sort = yes
@@ -88,7 +88,7 @@
 [urgency_critical]
     background = "#000000e6"
     foreground = "#ffffff"
-    frame_color = "#a6a6a6"
+    frame_color = "#806041"
     border = "none"
     timeout = 5
     override_pause_level = 60
