@@ -217,17 +217,20 @@ class WallpaperAdjust:
 
         # --- derecha: modo, ajustes, opciones
         side.pack_start(self._header(self._section(t("fondo", "seccion_modo"))), False, False, 0)
-        modes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        modes = Gtk.Grid()
         modes.set_name("wa-modes")
+        modes.set_column_homogeneous(True)
+        modes.set_row_spacing(4)
+        modes.set_column_spacing(4)
         self.mode_buttons = {}
-        for mode in UI_MODES:
+        for i, mode in enumerate(UI_MODES):
             btn = Gtk.ToggleButton(label=MODE_LABELS[mode])
             btn.get_style_context().add_class("wa-mode")
             btn.get_child().set_xalign(0.0)
             btn.set_tooltip_text(MODE_TIPS[mode])
             btn.connect("toggled", self._on_mode, mode)
             self.mode_buttons[mode] = btn
-            modes.pack_start(btn, False, False, 0)
+            modes.attach(btn, i % 2, i // 2, 1, 1)
         side.pack_start(modes, False, False, 0)
 
         side.pack_start(self._header(self._section(t("fondo", "seccion_ajustes"))), False, False, 0)
