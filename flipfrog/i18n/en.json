@@ -742,6 +742,8 @@
   {"modulo": "temas", "codigo": "preset_no_instalado", "texto": "Not installed on this machine, kept the current one: {items}"},
   {"modulo": "temas", "codigo": "rotar_con_config", "texto": "With configuration"},
   {"modulo": "temas", "codigo": "tooltip_rotar_con_config", "texto": "When rotating, also apply the bar and Customization configuration saved in each theme"},
+  {"modulo": "temas", "codigo": "tip_cuentagotas_campo", "texto": "Eyedropper: click the wallpaper above to take the color"},
+  {"modulo": "temas", "codigo": "tip_vista_fondo", "texto": "Current wallpaper: pick a field's eyedropper and click here to take that color"},
   {"modulo": "energia", "codigo": "reboot", "texto": "Restart"},
   {"modulo": "energia", "codigo": "shutdown", "texto": "Shut down"},
   {"modulo": "energia", "codigo": "logout", "texto": "Log out"},

@@ -12,7 +12,7 @@ un slider de alpha propio por fila. Al guardar, corre themer/reload.sh.
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, GLib
+from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
 import hashlib
 import os
 import re
@@ -22,7 +22,8 @@ import tempfile
 
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-from waybar_lib import kill_group, kill_existing, build_layer_window, position_fixed_top, _icon_text_button
+from waybar_lib import (kill_group, kill_existing, build_layer_window, position_fixed_top,
+                        _icon_text_button, svg_icon_image)
 # theme_module.py vive en este mismo directorio (theme/), no hace falta
 # sys.path.insert aparte -- se reusa su THEMES_DIR/active_theme_name para
 # no duplicar la lógica de "qué tema está aplicado ahora mismo", y
@@ -49,6 +50,9 @@ import theme_preset
 import palette_detect
 CSS_FILE = os.path.join(SCRIPT_DIR, "theme-editor.css")
 LOCK = "/tmp/theme-editor.pid"
+PREVIEW_H = 200
+PREVIEW_MAX = 1600   # lado largo del pixbuf del que se toman los colores
+PREVIEW_RADIUS = 6
 
 # Mismas 7 que traía server.js originalmente + myforegroundhover2 (agregada
 # para el degradado del reloj, ver clock/clock.py).
@@ -261,6 +265,29 @@ def detect_theme_from_wallpaper():
     return palette_detect.colors_from_image(image_path)
 
 
+def _rounded_rect(cr, x, y, w, h, r):
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -1.5708, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, 1.5708)
+    cr.arc(x + r, y + h - r, r, 1.5708, 3.1416)
+    cr.arc(x + r, y + r, r, 3.1416, 4.7124)
+    cr.close_path()
+
+
+def _load_wallpaper_preview():
+    """Pixbuf del fondo activo (un frame si es video), o None."""
+    wallpaper = wallpaper_state.current_path()
+    if not wallpaper or not os.path.isfile(wallpaper):
+        return None
+    still = _wallpaper_still_image(wallpaper)
+    if not still or not os.path.isfile(still):
+        return None
+    try:
+        return GdkPixbuf.Pixbuf.new_from_file_at_scale(still, PREVIEW_MAX, PREVIEW_MAX, True)
+    except GLib.Error:
+        return None
+
+
 class ThemeEditorPopup:
     def __init__(self):
         self.window, container = build_layer_window("theme-editor", CSS_FILE)
@@ -271,6 +298,24 @@ class ThemeEditorPopup:
         header.set_name("header")
         header.set_halign(Gtk.Align.CENTER)
         container.pack_start(header, False, False, 0)
+
+        # Fondo actual: con el cuentagotas de un campo, clic aquí toma ese color.
+        self.picking = None
+        self.preview_pixbuf = _load_wallpaper_preview()
+        self._preview_pixels = None
+        self.preview = None
+        if self.preview_pixbuf is not None:
+            self.preview = Gtk.DrawingArea()
+            self.preview.set_name("wallpaper-preview")
+            self.preview.set_size_request(-1, PREVIEW_H)
+            self.preview.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.POINTER_MOTION_MASK
+                                    | Gdk.EventMask.LEAVE_NOTIFY_MASK)
+            self.preview.connect("draw", self._draw_preview)
+            self.preview.connect("button-press-event", self._on_preview_click)
+            self.preview.connect("motion-notify-event", self._on_preview_motion)
+            self.preview.connect("leave-notify-event", self._on_preview_leave)
+            self.preview.set_tooltip_text(t("temas", "tip_vista_fondo"))
+            container.pack_start(self.preview, False, False, 0)
 
         # Arriba de todo, antes de las filas: pensado como el primer paso
         # opcional del flujo ("prueba la detección, después ajusta a mano
@@ -297,6 +342,7 @@ class ThemeEditorPopup:
         self.alpha_value_labels = {}
         self.swatches = {}
         self.alpha_scales = {}
+        self.pickers = {}
 
         columns_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
         columns_row.set_name("columns-row")
@@ -390,6 +436,16 @@ class ThemeEditorPopup:
         alpha_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         alpha_row.get_style_context().add_class("alpha-row")
 
+        if self.preview is not None:
+            picker = Gtk.ToggleButton()
+            picker.add(svg_icon_image(DETECT_ICON, size=14))
+            picker.get_style_context().add_class("picker-btn")
+            picker.set_tooltip_text(t("temas", "tip_cuentagotas_campo"))
+            picker.set_valign(Gtk.Align.CENTER)
+            picker.connect("toggled", self._on_picker, name)
+            alpha_row.pack_start(picker, False, False, 0)
+            self.pickers[name] = picker
+
         alpha_label = Gtk.Label(label=t("temas", "alpha_label"))
         alpha_label.get_style_context().add_class("alpha-label")
         alpha_row.pack_start(alpha_label, False, False, 0)
@@ -418,6 +474,94 @@ class ThemeEditorPopup:
         wrapper.pack_start(grid, False, False, 0)
 
         return wrapper
+
+    # --- cuentagotas sobre la vista previa del fondo ------------------
+
+    def _preview_rect(self):
+        """Dónde se dibuja el fondo completo (ajustado y centrado)."""
+        aw, ah = self.preview.get_allocated_width(), self.preview.get_allocated_height()
+        pw, ph = self.preview_pixbuf.get_width(), self.preview_pixbuf.get_height()
+        k = min(aw / pw, ah / ph)
+        w, h = pw * k, ph * k
+        return (aw - w) / 2, (ah - h) / 2, w, h
+
+    def _draw_preview(self, _area, cr):
+        x, y, w, h = self._preview_rect()
+        pb = self.preview_pixbuf
+        cr.save()
+        _rounded_rect(cr, x, y, w, h, PREVIEW_RADIUS)
+        cr.clip()
+        cr.translate(x, y)
+        cr.scale(w / pb.get_width(), h / pb.get_height())
+        Gdk.cairo_set_source_pixbuf(cr, pb, 0, 0)
+        cr.paint()
+        cr.restore()
+
+    def _sample(self, wx, wy):
+        """(r, g, b) del fondo bajo (wx, wy) de la vista previa, o None."""
+        x, y, w, h = self._preview_rect()
+        if not (x <= wx < x + w and y <= wy < y + h):
+            return None
+        pb = self.preview_pixbuf
+        if self._preview_pixels is None:
+            self._preview_pixels = pb.get_pixels()
+        px = min(pb.get_width() - 1, int((wx - x) / w * pb.get_width()))
+        py = min(pb.get_height() - 1, int((wy - y) / h * pb.get_height()))
+        o = py * pb.get_rowstride() + px * pb.get_n_channels()
+        return tuple(self._preview_pixels[o:o + 3])
+
+    def _on_picker(self, btn, name):
+        if self._picker_syncing:
+            return
+        previous = self.picking
+        self.picking = name if btn.get_active() else None
+        self._picker_syncing = True
+        for other, b in self.pickers.items():
+            if other != name:
+                b.set_active(False)
+        self._picker_syncing = False
+        if previous and previous != self.picking:
+            self._paint_swatch(self.swatches[previous], self.colors[previous])
+        win = self.preview.get_window()
+        if win:
+            win.set_cursor(Gdk.Cursor.new_from_name(self.preview.get_display(), "crosshair")
+                           if self.picking else None)
+
+    _picker_syncing = False
+
+    def _stop_picking(self):
+        if self.picking:
+            name = self.picking
+            self.pickers[name].set_active(False)
+            self._paint_swatch(self.swatches[name], self.colors[name])
+
+    def _on_preview_motion(self, _w, event):
+        """Mientras se elige, el swatch del campo muestra el color bajo el cursor."""
+        if not self.picking:
+            return False
+        rgb = self._sample(event.x, event.y)
+        value = self.colors[self.picking]
+        if rgb:
+            value = dict(value, r=rgb[0], g=rgb[1], b=rgb[2])
+        self._paint_swatch(self.swatches[self.picking], value)
+        return False
+
+    def _on_preview_leave(self, _w, _event):
+        if self.picking:
+            self._paint_swatch(self.swatches[self.picking], self.colors[self.picking])
+        return False
+
+    def _on_preview_click(self, _w, event):
+        if event.button != 1 or not self.picking:
+            return False
+        rgb = self._sample(event.x, event.y)
+        if rgb:
+            name = self.picking
+            value = self.colors[name]
+            value["r"], value["g"], value["b"] = rgb
+            self._stop_picking()
+            self._paint_swatch(self.swatches[name], value)
+        return True
 
     def _apply_color(self, name, value):
         """Pisa self.colors[name] y refleja el cambio en swatch/slider/label
@@ -582,6 +726,9 @@ class ThemeEditorPopup:
 
     def _on_key(self, _, event):
         if event.keyval == Gdk.KEY_Escape:
+            if self.picking:
+                self._stop_picking()
+                return True
             self.window.destroy()
 
     def _on_destroy(self, *_):

@@ -743,6 +743,8 @@
   {"modulo": "temas", "codigo": "preset_no_instalado", "texto": "No instalado en este equipo, se dejó el actual: {items}"},
   {"modulo": "temas", "codigo": "rotar_con_config", "texto": "Con configuración"},
   {"modulo": "temas", "codigo": "tooltip_rotar_con_config", "texto": "Al rotar, aplicar también la configuración de barra y Personalización guardada en cada tema"},
+  {"modulo": "temas", "codigo": "tip_cuentagotas_campo", "texto": "Cuentagotas: haz clic en el fondo de pantalla de arriba para tomar el color"},
+  {"modulo": "temas", "codigo": "tip_vista_fondo", "texto": "Fondo de pantalla actual: elige el cuentagotas de un campo y haz clic aquí para tomar ese color"},
   {"modulo": "energia", "codigo": "reboot", "texto": "Reiniciar"},
   {"modulo": "energia", "codigo": "shutdown", "texto": "Apagar"},
   {"modulo": "energia", "codigo": "logout", "texto": "Cerrar sesión"},
