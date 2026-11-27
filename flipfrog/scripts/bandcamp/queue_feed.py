@@ -322,7 +322,7 @@ class LocalFeed:
         if self._items is not None:
             return
         folders = local_library.list_folders(self.root)
-        q = self.query.casefold()
+        q = self.query
         items = {}
         order = []
         special = set()
@@ -335,7 +335,7 @@ class LocalFeed:
                 special.add(key)
         else:
             matches = [f for _, files in folders for f in files
-                       if q in local_library.title_from_path(f).casefold()]
+                       if local_library.fuzzy_match(q, local_library.title_from_path(f))]
             if matches:
                 key = local_library.URL_PREFIX + self.root + "#q=" + self.query
                 items[key] = (t("bandcamp", "local_matches", query=self.query), matches)
@@ -343,7 +343,7 @@ class LocalFeed:
                 special.add(key)
         for path, files in folders:
             rel = os.path.relpath(path, self.root)
-            if q and q not in rel.casefold():
+            if q and not local_library.fuzzy_match(q, rel):
                 continue
             key = local_library.URL_PREFIX + path
             items[key] = (os.path.basename(path) if rel != "." else os.path.basename(self.root), files)
