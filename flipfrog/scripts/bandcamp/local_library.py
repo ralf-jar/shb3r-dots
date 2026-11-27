@@ -11,10 +11,15 @@ YouTube (`ytd`) traen el título completo del video y el canal como
 artista. Carátula: imagen embebida (extraída con ffmpeg a
 ~/.cache/bandcamp-radio/local-art/) o cover/folder.jpg de la carpeta.
 """
+import difflib
 import hashlib
 import json
 import os
+import re
 import subprocess
+import threading
+import time
+import unicodedata
 
 AUDIO_EXTS = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wav", ".wma", ".webm"}
 COVER_NAMES = ("cover", "folder", "front", "album")
@@ -22,14 +27,19 @@ ART_CACHE_DIR = os.path.expanduser("~/.cache/bandcamp-radio/local-art")
 URL_PREFIX = "file://"
 ALL_SUFFIX = "#all"
 TIMEOUT = 5
+SCAN_TTL = 120
+FUZZY_RATIO = 0.8
+
+_scan_cache = {}
+_scan_lock = threading.Lock()
 
 
 def default_music_dir():
     try:
         out = subprocess.run(["xdg-user-dir", "MUSIC"], capture_output=True, text=True, timeout=TIMEOUT)
         path = out.stdout.strip()
-        if path and os.path.isdir(path) and path != os.path.expanduser("~"):
-            return path
+        if path and os.path.isdir(path) and os.path.realpath(path) != os.path.realpath(os.path.expanduser("~")):
+            return os.path.realpath(path)
     except (OSError, subprocess.TimeoutExpired):
         pass
     for name in ("Musica", "Música", "Music"):
@@ -44,7 +54,19 @@ def is_audio(name):
 
 
 def list_folders(root):
-    """[(ruta, [archivos ordenados])] de cada carpeta con audio directo."""
+    """[(ruta, [archivos ordenados])] de cada carpeta con audio directo.
+    Cacheado SCAN_TTL segundos por raíz: cada filtro del popup crea un
+    LocalFeed nuevo y sin caché recorría el disco en cada tecla."""
+    with _scan_lock:
+        hit = _scan_cache.get(root)
+        if hit and time.monotonic() - hit[0] < SCAN_TTL:
+            return hit[1]
+        folders = _walk(root)
+        _scan_cache[root] = (time.monotonic(), folders)
+        return folders
+
+
+def _walk(root):
     folders = []
     for dirpath, dirnames, filenames in os.walk(root, followlinks=True):
         dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
@@ -52,6 +74,34 @@ def list_folders(root):
         if files:
             folders.append((dirpath, [os.path.join(dirpath, f) for f in files]))
     return folders
+
+
+def normalize(text):
+    """Minúsculas, sin acentos, puntuación como espacio."""
+    text = unicodedata.normalize("NFKD", text.casefold())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[\W_]+", " ", text).split())
+
+
+def _word_match(token, words):
+    for w in words:
+        if w.startswith(token):
+            return True
+        if len(token) >= 4 and difflib.SequenceMatcher(None, token, w[:len(token) + 1]).ratio() >= FUZZY_RATIO:
+            return True
+    return False
+
+
+def fuzzy_match(query, text):
+    """Coincidencia aproximada: substring normalizado, o cada palabra de la
+    búsqueda empieza (o casi, con errores de dedo) una palabra del texto."""
+    q, t = normalize(query), normalize(text)
+    if not q:
+        return True
+    if q in t:
+        return True
+    words = t.split()
+    return all(_word_match(tok, words) for tok in q.split())
 
 
 def title_from_path(path):
