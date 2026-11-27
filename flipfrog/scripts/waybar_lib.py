@@ -192,6 +192,23 @@ GROUP_LOCKS = [
     "/tmp/wallpaper-adjust.pid"
 ]
 
+
+def _local_group_locks():
+    """Locks extra de popups que no se publican: una ruta por línea en
+    scripts/<carpeta>/group_locks.txt (dentro de una carpeta gitignored)."""
+    import glob
+    locks = []
+    for path in glob.glob(os.path.join(os.path.dirname(os.path.realpath(__file__)), "*", "group_locks.txt")):
+        try:
+            with open(path) as f:
+                locks += [line.strip() for line in f if line.strip().startswith("/tmp/")]
+        except OSError:
+            pass
+    return locks
+
+
+GROUP_LOCKS += [lock for lock in _local_group_locks() if lock not in GROUP_LOCKS]
+
 def kill_group(LOCK):
     """Cierra cualquier otro popup del grupo que esté abierto."""
     for lock in GROUP_LOCKS:
