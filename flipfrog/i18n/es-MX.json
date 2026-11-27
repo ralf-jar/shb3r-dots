@@ -914,5 +914,12 @@
   {"modulo": "fondo", "codigo": "tip_atras_color", "texto": "Un color sólido tomado de la imagen"},
   {"modulo": "fondo", "codigo": "color_imagen", "texto": "Color de la imagen"},
   {"modulo": "fondo", "codigo": "tip_paleta_imagen", "texto": "Colores dominantes de la imagen"},
-  {"modulo": "fondo", "codigo": "tip_cuentagotas", "texto": "Cuentagotas: haz clic en la imagen del recorte para tomar ese color"}
+  {"modulo": "fondo", "codigo": "tip_cuentagotas", "texto": "Cuentagotas: haz clic en la imagen del recorte para tomar ese color"},
+  {"modulo": "fondo", "codigo": "tip_oscurecer", "texto": "Qué tanto se oscurece la capa elegida abajo"},
+  {"modulo": "fondo", "codigo": "oscurecer_atras", "texto": "Atrás"},
+  {"modulo": "fondo", "codigo": "oscurecer_encima", "texto": "Encima"},
+  {"modulo": "fondo", "codigo": "oscurecer_ambas", "texto": "Ambas"},
+  {"modulo": "fondo", "codigo": "tip_oscurecer_atras", "texto": "Oscurece solo la capa de atrás (imagen desenfocada o color)"},
+  {"modulo": "fondo", "codigo": "tip_oscurecer_encima", "texto": "Oscurece solo la imagen de encima"},
+  {"modulo": "fondo", "codigo": "tip_oscurecer_ambas", "texto": "Oscurece las dos capas por igual"}
 ]

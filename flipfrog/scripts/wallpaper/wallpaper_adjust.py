@@ -237,10 +237,20 @@ class WallpaperAdjust:
         self.back_stack = Gtk.Stack()
         image_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.blur_scale = self._slider(image_page, t("fondo", "desenfoque"), 0.5, 10, 0.5, "blur")
-        self.dim_scale = self._slider(image_page, t("fondo", "oscurecer"), 0, 80, 5, "dim")
         self.back_stack.add_named(image_page, "image")
         self.back_stack.add_named(self._color_page(), "color")
         side.pack_start(self.back_stack, False, False, 0)
+        self.dim_scale = self._slider(side, t("fondo", "oscurecer"), 0, 80, 5, "dim", t("fondo", "tip_oscurecer"))
+        dim_seg, self.dim_buttons = self._segmented(
+            (("back", t("fondo", "oscurecer_atras"), t("fondo", "tip_oscurecer_atras")),
+             ("front", t("fondo", "oscurecer_encima"), t("fondo", "tip_oscurecer_encima")),
+             ("both", t("fondo", "oscurecer_ambas"), t("fondo", "tip_oscurecer_ambas"))),
+            "back", self._on_dim_target)
+        dim_seg.set_halign(Gtk.Align.FILL)
+        dim_seg.set_homogeneous(True)
+        for btn in self.dim_buttons.values():
+            btn.set_hexpand(True)
+        self.slider_boxes["dim"].pack_start(dim_seg, False, False, 0)
         self.size_scale = self._slider(side, t("fondo", "tamano_capa"), fit.MIN_SIZE, 100, 5, "size",
                                        t("fondo", "tip_tamano_capa"))
         self.feather_scale = self._slider(side, t("fondo", "degradar_bordes"), 0, fit.MAX_FEATHER, 5, "feather",
@@ -422,6 +432,7 @@ class WallpaperAdjust:
         self._syncing = False
         color = s.get("back") == "color"
         self._set_segment(self.back_buttons, "color" if color else "image")
+        self._set_segment(self.dim_buttons, s.get("dim_target", "back"))
         self.back_stack.set_visible_child_name("color" if color else "image")
         self.color_value.set_text(s.get("color", "").upper())
         visible = {"blur": s["mode"] == "blur", "dim": s["mode"] == "blur"}
@@ -488,6 +499,14 @@ class WallpaperAdjust:
         s = self.settings[self.current]
         s["back"], s["color"] = "color", color
         self.color_value.set_text(color.upper())
+        self._changed()
+
+    def _on_dim_target(self, key):
+        s = self.settings[self.current]
+        if key == "back":
+            s.pop("dim_target", None)
+        else:
+            s["dim_target"] = key
         self._changed()
 
     def _on_back(self, key):
@@ -689,6 +708,7 @@ class WallpaperAdjust:
             dw, dh = cw_px * k, ch_px * k
             self._paint_region(cr, self.pixbuf, s["crop"], x0 + (w0 - dw) / 2, y0 + (h0 - dh) / 2, dw, dh)
         else:
+            dim_back, dim_front = fit.dims(s) if mode == "blur" else (False, False)
             if mode == "blur" and s.get("back") == "color":
                 r, g, b = fit.hex_rgb(s["color"])
                 cr.set_source_rgb(r / 255, g / 255, b / 255)
@@ -699,6 +719,7 @@ class WallpaperAdjust:
                 bg = self._blurred(radius)
                 self._paint_region(cr, bg, cover_rect_in(s["crop"], w0 / h0, self.src_w, self.src_h),
                                    x0, y0, w0, h0)
+            if dim_back:
                 cr.set_source_rgba(0, 0, 0, s["dim"] / 100)
                 cr.paint()
             k = min(w0 / cw_px, h0 / ch_px) * s["size"] / 100
@@ -709,6 +730,10 @@ class WallpaperAdjust:
             if s["feather"]:
                 cr.push_group()
                 self._paint_region(cr, self.pixbuf, s["crop"], fx, fy, dw, dh)
+                if dim_front:
+                    cr.rectangle(fx, fy, dw, dh)
+                    cr.set_source_rgba(0, 0, 0, s["dim"] / 100)
+                    cr.fill()
                 cr.pop_group_to_source()
                 mask = self._feather_mask(dw, dh, s["feather"])
                 cr.translate(fx, fy)
@@ -716,6 +741,10 @@ class WallpaperAdjust:
                 cr.mask_surface(mask, 0, 0)
             else:
                 self._paint_region(cr, self.pixbuf, s["crop"], fx, fy, dw, dh)
+                if dim_front:
+                    cr.rectangle(fx, fy, dw, dh)
+                    cr.set_source_rgba(0, 0, 0, s["dim"] / 100)
+                    cr.fill()
         cr.restore()
 
     def _draw_layout(self, _area, cr):
