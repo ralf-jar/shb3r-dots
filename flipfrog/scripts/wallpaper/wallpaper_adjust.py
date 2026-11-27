@@ -44,8 +44,9 @@ STILL_CACHE = os.path.expanduser("~/.cache/flipfrog-wallpaper-fit/stills")
 
 PREVIEW_MAX = 1600       # lado largo del pixbuf de trabajo
 BLUR_BASE = 320          # ancho de la copia que se desenfoca para la vista previa
-EDITOR_W, EDITOR_H = 780, 280
-LAYOUT_W, LAYOUT_H = 780, 140
+EDITOR_W, EDITOR_H = 680, 360
+LAYOUT_W, LAYOUT_H = 680, 120
+SIDE_W = 290
 HANDLE = 12
 MIN_CROP = 0.05
 MODE_LABELS = {
@@ -131,32 +132,50 @@ class WallpaperAdjust:
         self.accent = _rgb("myforegroundhover", (0.8, 0.6, 0.5))
         self.fg = _rgb("myforeground", (1, 1, 1))
 
-        self.window, container = build_layer_window("wallpaper-adjust", CSS_FILE)
+        # Antes que el CSS propio: con la misma prioridad gana el último
+        # provider cargado, no el selector más específico.
         load_module_css(TOGGLE_CSS)
+        self.window, container = build_layer_window("wallpaper-adjust", CSS_FILE)
         container.set_name("wa-container")
         position_fixed_top(container, margin=50)
         self.window.connect("key-press-event", self._on_key)
 
         title = Gtk.Label(label=t("fondo", "titulo"))
         title.set_name("wa-title")
-        container.pack_start(title, False, False, 0)
+        title.set_halign(Gtk.Align.START)
         name = Gtk.Label(label=os.path.basename(self.path))
         name.set_name("wa-file")
-        name.set_ellipsize(Pango.EllipsizeMode.END)
-        name.set_max_width_chars(70)
+        name.set_halign(Gtk.Align.START)
+        name.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+        name.set_max_width_chars(80)
+        container.pack_start(title, False, False, 0)
         container.pack_start(name, False, False, 0)
 
+        body = Gtk.Box(spacing=20)
+        body.set_name("wa-body")
+        container.pack_start(body, True, True, 0)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        side.set_name("wa-side")
+        side.set_size_request(SIDE_W, -1)
+        body.pack_start(left, False, False, 0)
+        body.pack_start(side, False, False, 0)
+
+        # --- izquierda: monitores + recorte
+        same = self._tool_button(t("fondo", "igual_en_todos"), t("fondo", "tip_igual_en_todos"), self._on_copy_all)
+        same.set_sensitive(len(self.monitors) > 1)
+        left.pack_start(self._header(self._section(t("fondo", "seccion_resultado")), same), False, False, 0)
         self.layout_area = Gtk.DrawingArea()
         self.layout_area.set_size_request(LAYOUT_W, self._layout_height())
         self.layout_area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
         self.layout_area.connect("draw", self._draw_layout)
         self.layout_area.connect("button-press-event", self._on_layout_click)
         self.layout_area.set_tooltip_text(t("fondo", "tip_monitores"))
-        container.pack_start(self._section(t("fondo", "seccion_resultado")), False, False, 0)
-        container.pack_start(self.layout_area, False, False, 0)
+        left.pack_start(self.layout_area, False, False, 0)
 
         self.editor_label = self._section("")
-        container.pack_start(self.editor_label, False, False, 0)
+        reset = self._tool_button(t("fondo", "restablecer"), t("fondo", "tip_restablecer"), self._on_reset)
+        left.pack_start(self._header(self.editor_label, reset), False, False, 0)
         self.editor = Gtk.DrawingArea()
         self.editor.set_name("wa-editor")
         self.editor.set_size_request(EDITOR_W, EDITOR_H)
@@ -168,80 +187,54 @@ class WallpaperAdjust:
         self.editor.connect("motion-notify-event", self._on_motion)
         self.editor.connect("scroll-event", self._on_scroll)
         self.editor.set_tooltip_text(t("fondo", "tip_recorte"))
-        container.pack_start(self.editor, False, False, 0)
+        left.pack_start(self.editor, True, True, 0)
 
-        modes = Gtk.Box(spacing=6)
+        # --- derecha: modo, ajustes, opciones
+        side.pack_start(self._header(self._section(t("fondo", "seccion_modo"))), False, False, 0)
+        modes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         modes.set_name("wa-modes")
-        modes.set_homogeneous(True)
         self.mode_buttons = {}
         for mode in fit.MODES:
             btn = Gtk.ToggleButton(label=MODE_LABELS[mode])
             btn.get_style_context().add_class("wa-mode")
+            btn.get_child().set_xalign(0.0)
             btn.set_tooltip_text(MODE_TIPS[mode])
             btn.connect("toggled", self._on_mode, mode)
             self.mode_buttons[mode] = btn
-            modes.pack_start(btn, True, True, 0)
-        container.pack_start(modes, False, False, 0)
+            modes.pack_start(btn, False, False, 0)
+        side.pack_start(modes, False, False, 0)
 
-        self.blur_row = Gtk.Box(spacing=12)
-        self.blur_row.set_name("wa-blur-row")
-        self.blur_scale = self._slider(self.blur_row, t("fondo", "desenfoque"), 0.5, 10, 0.5, "blur")
-        self.dim_scale = self._slider(self.blur_row, t("fondo", "oscurecer"), 0, 80, 5, "dim")
-        container.pack_start(self.blur_row, False, False, 0)
+        side.pack_start(self._header(self._section(t("fondo", "seccion_ajustes"))), False, False, 0)
+        self.slider_boxes = {}
+        self.blur_scale = self._slider(side, t("fondo", "desenfoque"), 0.5, 10, 0.5, "blur")
+        self.dim_scale = self._slider(side, t("fondo", "oscurecer"), 0, 80, 5, "dim")
+        self.size_scale = self._slider(side, t("fondo", "tamano_capa"), fit.MIN_SIZE, 100, 5, "size",
+                                       t("fondo", "tip_tamano_capa"))
+        self.feather_scale = self._slider(side, t("fondo", "degradar_bordes"), 0, fit.MAX_FEATHER, 5, "feather",
+                                          t("fondo", "tip_degradar_bordes"))
+        self.shadow_scale = self._slider(side, t("fondo", "sombra"), 0, 100, 5, "shadow", t("fondo", "tip_sombra"))
 
-        self.size_row = Gtk.Box(spacing=12)
-        self.size_row.set_name("wa-size-row")
-        self.size_scale = self._slider(self.size_row, t("fondo", "tamano_capa"), fit.MIN_SIZE, 100, 5, "size")
-        self.size_scale.set_tooltip_text(t("fondo", "tip_tamano_capa"))
-        self.feather_scale = self._slider(self.size_row, t("fondo", "degradar_bordes"), 0, fit.MAX_FEATHER, 5, "feather")
-        self.feather_scale.set_tooltip_text(t("fondo", "tip_degradar_bordes"))
-
-        self.shadow_row = Gtk.Box(spacing=12)
-        self.shadow_row.set_name("wa-shadow-row")
-        self.shadow_scale = self._slider(self.shadow_row, t("fondo", "sombra"), 0, 100, 5, "shadow")
-        self.shadow_scale.set_tooltip_text(t("fondo", "tip_sombra"))
-        # Media fila, alineada con la columna de "Tamaño de la imagen".
-        self.shadow_row.pack_start(Gtk.Box(), True, True, 0)
-        container.pack_start(self.size_row, False, False, 0)
-        container.pack_start(self.shadow_row, False, False, 0)
-
-        tools = Gtk.Box(spacing=8)
-        tools.set_name("wa-tools")
-        reset = Gtk.Button(label=t("fondo", "restablecer"))
-        reset.set_tooltip_text(t("fondo", "tip_restablecer"))
-        reset.connect("clicked", self._on_reset)
-        same = Gtk.Button(label=t("fondo", "igual_en_todos"))
-        same.set_tooltip_text(t("fondo", "tip_igual_en_todos"))
-        same.connect("clicked", self._on_copy_all)
-        same.set_sensitive(len(self.monitors) > 1)
-        for btn in (reset, same):
-            btn.get_style_context().add_class("wa-tool")
-            tools.pack_start(btn, False, False, 0)
-        container.pack_start(tools, False, False, 0)
-
-        palette_row = Gtk.Box()
-        palette_row.set_name("wa-palette-row")
+        options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        options.pack_start(self._header(self._section(t("fondo", "seccion_opciones"))), False, False, 0)
         _w, self.palette_switch, _h = build_switch_row(
-            palette_row, svg_icon_image(DETECT_ICON, size=16), t("fondo", "detectar_paleta"),
+            options, svg_icon_image(DETECT_ICON, size=16), t("fondo", "detectar_paleta"),
             bool(fit.get_option("detect_palette", False)), lambda _state: None)
-        palette_row.set_tooltip_text(t("fondo", "tip_detectar_paleta"))
-        container.pack_start(palette_row, False, False, 0)
-
+        _w.set_tooltip_text(t("fondo", "tip_detectar_paleta"))
         self.prerender_switch = None
         if wallpaper.is_video(self.path):
-            prerender_row = Gtk.Box()
-            prerender_row.set_name("wa-prerender-row")
             _w, self.prerender_switch, _h = build_switch_row(
-                prerender_row, svg_icon_image(RENDER_ICON, size=16), t("fondo", "prerender"),
+                options, svg_icon_image(RENDER_ICON, size=16), t("fondo", "prerender"),
                 bool(fit.get_option("prerender_video", True)), lambda _state: None)
-            prerender_row.set_tooltip_text(t("fondo", "tip_prerender"))
-            container.pack_start(prerender_row, False, False, 0)
+            _w.set_tooltip_text(t("fondo", "tip_prerender"))
+        side.pack_end(options, False, False, 0)
 
+        # --- pie
         bottom = Gtk.Box(spacing=8)
         bottom.set_name("wa-bottom")
         self.status = Gtk.Label()
         self.status.set_name("wa-status")
         self.status.set_halign(Gtk.Align.START)
+        self.status.set_ellipsize(Pango.EllipsizeMode.END)
         bottom.pack_start(self.status, True, True, 0)
         cancel = Gtk.Button(label=t("fondo", "cancelar"))
         cancel.get_style_context().add_class("wa-tool")
@@ -263,26 +256,51 @@ class WallpaperAdjust:
         label = Gtk.Label(label=text)
         label.get_style_context().add_class("wa-section")
         label.set_halign(Gtk.Align.START)
+        label.set_ellipsize(Pango.EllipsizeMode.END)
         return label
 
-    def _slider(self, row, text, lo, hi, step, key):
-        box = Gtk.Box(spacing=8)
+    @staticmethod
+    def _header(label, button=None):
+        row = Gtk.Box(spacing=8)
+        row.get_style_context().add_class("wa-header")
+        row.pack_start(label, True, True, 0)
+        if button:
+            row.pack_end(button, False, False, 0)
+        return row
+
+    @staticmethod
+    def _tool_button(text, tip, callback):
+        btn = Gtk.Button(label=text)
+        btn.get_style_context().add_class("wa-link")
+        btn.set_tooltip_text(tip)
+        btn.set_valign(Gtk.Align.CENTER)
+        btn.connect("clicked", callback)
+        return btn
+
+    def _slider(self, parent, text, lo, hi, step, key, tip=None):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.get_style_context().add_class("wa-slider")
+        top = Gtk.Box(spacing=8)
         label = Gtk.Label(label=text)
         label.get_style_context().add_class("wa-slider-label")
-        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, step)
-        scale.set_draw_value(False)
-        scale.set_hexpand(True)
+        label.set_halign(Gtk.Align.START)
         value = Gtk.Label()
         value.get_style_context().add_class("wa-slider-value")
         value.set_width_chars(4)
         value.set_xalign(1.0)
+        top.pack_start(label, True, True, 0)
+        top.pack_end(value, False, False, 0)
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, step)
+        scale.set_draw_value(False)
         scale.connect("value-changed", self._on_slider, key, value)
         # value-changed no se emite si el valor inicial ya es el del ajuste.
         value.set_text(self._slider_text(key, lo))
-        box.pack_start(label, False, False, 0)
-        box.pack_start(scale, True, True, 0)
-        box.pack_start(value, False, False, 0)
-        row.pack_start(box, True, True, 0)
+        box.pack_start(top, False, False, 0)
+        box.pack_start(scale, False, False, 0)
+        if tip:
+            box.set_tooltip_text(tip)
+        parent.pack_start(box, False, False, 0)
+        self.slider_boxes[key] = box
         return scale
 
     def _monitor(self, name):
@@ -301,9 +319,12 @@ class WallpaperAdjust:
         self.feather_scale.set_value(s["feather"])
         self.shadow_scale.set_value(s["shadow"])
         self._syncing = False
-        self.blur_row.set_visible(s["mode"] == "blur")
-        self.size_row.set_visible(s["mode"] in ("fit", "blur"))
-        self.shadow_row.set_visible(s["mode"] in ("fit", "blur"))
+        visible = {"blur": s["mode"] == "blur", "dim": s["mode"] == "blur"}
+        for key in ("size", "feather", "shadow"):
+            visible[key] = s["mode"] in ("fit", "blur")
+        # Atenuados, no ocultos: así el popup no cambia de alto con el modo.
+        for key, box in self.slider_boxes.items():
+            box.set_sensitive(visible[key])
         self.editor_label.set_text(t("fondo", "seccion_recorte", monitor=name,
                                      size=f"{m['width']}×{m['height']}"))
         self._redraw()
@@ -336,7 +357,7 @@ class WallpaperAdjust:
         max_x = max(m["x"] + m["lw"] for m in self.monitors)
         max_y = max(m["y"] + m["lh"] for m in self.monitors)
         scale = min((LAYOUT_W - 20) / (max_x - min_x), (LAYOUT_H - 10) / (max_y - min_y))
-        off_x = (LAYOUT_W - (max_x - min_x) * scale) / 2
+        off_x = 0  # alineado a la izquierda, como los títulos
         return scale, min_x, min_y, off_x
 
     def _layout_height(self):

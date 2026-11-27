@@ -19,25 +19,32 @@ window {
 
 #wa-file {
     color: @myforeground;
-    opacity: 0.7;
-    margin-bottom: 8px;
+    opacity: 0.6;
+    margin-bottom: 4px;
 }
 
-/* Label: "Vista previa" / "Recorte para ..." */
+/* Fila de encabezado: título de sección + botón chico a la derecha */
+.wa-header {
+    margin: 12px 0 6px 0;
+    min-height: 26px;
+}
+
 .wa-section {
     color: @myforegroundhover;
     font-weight: 800;
-    margin: 10px 0 6px 0;
 }
 
-#wa-modes {
-    margin-top: 12px;
+/* Barra lateral: modo, ajustes, opciones */
+#wa-side {
+    border-left: 1px solid alpha(@myforeground, 0.12);
+    padding-left: 20px;
 }
 
 /* ToggleButton: un modo (Rellenar, Ajustar, Doble capa...) */
 .wa-mode,
 .wa-tool,
-.wa-apply {
+.wa-apply,
+.wa-link {
     background-image: none;
     background-color: @mybackgroundhover;
     color: @myforeground;
@@ -48,7 +55,8 @@ window {
 }
 
 .wa-mode:hover,
-.wa-tool:hover {
+.wa-tool:hover,
+.wa-link:hover {
     color: @myforegroundhover;
 }
 
@@ -57,12 +65,31 @@ window {
 .wa-mode:checked {
     background-color: @myforegroundhover;
     color: #111111;
+    font-weight: 800;
+}
+
+/* Botón chico junto a un título de sección */
+.wa-link {
+    background-color: transparent;
+    padding: 2px 8px;
+    min-height: 0;
+    opacity: 0.8;
+}
+
+.wa-link:hover {
+    background-color: @mybackgroundhover;
+    opacity: 1;
+}
+
+.wa-link:disabled {
+    opacity: 0.3;
 }
 
 .wa-apply {
     background-color: @myforegroundhover;
     color: #111111;
     font-weight: 800;
+    padding: 6px 20px;
 }
 
 .wa-apply:hover {
@@ -78,10 +105,8 @@ button:focus {
     box-shadow: none;
 }
 
-#wa-blur-row,
-#wa-size-row,
-#wa-shadow-row {
-    margin-top: 10px;
+.wa-slider {
+    margin-bottom: 8px;
 }
 
 .wa-slider-label {
@@ -90,6 +115,15 @@ button:focus {
 
 .wa-slider-value {
     color: @myforegroundhover;
+}
+
+.wa-slider:disabled label,
+.wa-slider:disabled scale {
+    opacity: 0.3;
+}
+
+scale {
+    padding: 4px 0;
 }
 
 scale trough {
@@ -113,17 +147,16 @@ scale slider {
     border-radius: 50%;
 }
 
-#wa-tools {
-    margin-top: 10px;
-}
-
-#wa-palette-row,
-#wa-prerender-row {
-    margin-top: 10px;
+/* Las filas de switch del dashboard traen su propio padding lateral;
+   aquí se alinean con el resto de la barra lateral. */
+#wa-side .toggle-list-row {
+    padding: 4px 0;
 }
 
 #wa-bottom {
-    margin-top: 12px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid alpha(@myforeground, 0.12);
 }
 
 #wa-status {
