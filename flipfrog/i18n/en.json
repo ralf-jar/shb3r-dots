@@ -919,5 +919,7 @@
   {"modulo": "fondo", "codigo": "tip_oscurecer_atras", "texto": "Darkens only the back layer (blurred image or color)"},
   {"modulo": "fondo", "codigo": "tip_oscurecer_encima", "texto": "Darkens only the image on top"},
   {"modulo": "fondo", "codigo": "tip_oscurecer_ambas", "texto": "Darkens both layers equally"},
-  {"modulo": "fondo", "codigo": "renderizando", "texto": "Rendering the video with the adjustment…"}
+  {"modulo": "fondo", "codigo": "renderizando", "texto": "Rendering the video with the adjustment…"},
+  {"modulo": "fondo", "codigo": "redondeo_tema", "texto": "Rounded corners"},
+  {"modulo": "fondo", "codigo": "tip_redondeo_tema", "texto": "Rounds the corners of the image on top with the theme radius ({radio} px, the same as windows)"}
 ]
