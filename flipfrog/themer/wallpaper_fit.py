@@ -8,7 +8,9 @@ Ajustes en themer/wallpaper-fit.json (un escritor: el popup), en
 "files" por archivo (ruta con `~`) y por salida: {"mode", "crop":
 [x, y, w, h] en fracciones de la imagen, "blur", "dim", "size" (% de la
 capa de encima en Ajustar/Doble capa), "feather" (% de sus bordes que
-se degradan), "shadow" (opacidad de su sombra)}; además
+se degradan), "shadow" (opacidad de su sombra), y en Doble capa
+"back": "color" + "color": "#rrggbb" para un color sólido atrás en vez
+de la imagen desenfocada (solo se guardan con color)}; además
 "detect_palette", el switch de sacar la paleta del tema del fondo. Un archivo sin ajustes usa el de siempre (rellenar
 centrado), así que el ajuste también vale cuando lo pone un tema.
 
@@ -26,6 +28,7 @@ defecto.
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -47,6 +50,7 @@ MAX_FEATHER = 50   # % del lado corto de la imagen de encima que se degrada
 SHADOW_SIGMA = 0.03
 SHADOW_OFFSET = 0.012
 FULL = [0.0, 0.0, 1.0, 1.0]
+HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 # El desenfoque de la capa de atrás se calcula a 1/BLUR_SCALE de tamaño:
 # a resolución completa un video de fondo se come varios núcleos.
 BLUR_SCALE = 4
@@ -165,12 +169,34 @@ def normalized(setting):
         x, y, w, h = FULL
     w = max(0.01, min(w, 1 - x))
     h = max(0.01, min(h, 1 - y))
-    return {"mode": mode, "crop": [x, y, w, h],
-            "blur": float(setting.get("blur", DEFAULT_BLUR)),
-            "dim": int(setting.get("dim", DEFAULT_DIM)),
-            "size": min(100, max(MIN_SIZE, int(setting.get("size", DEFAULT_SIZE)))),
-            "feather": min(MAX_FEATHER, max(0, int(setting.get("feather", 0)))),
-            "shadow": min(100, max(0, int(setting.get("shadow", 0))))}
+    out = {"mode": mode, "crop": [x, y, w, h],
+           "blur": float(setting.get("blur", DEFAULT_BLUR)),
+           "dim": int(setting.get("dim", DEFAULT_DIM)),
+           "size": min(100, max(MIN_SIZE, int(setting.get("size", DEFAULT_SIZE)))),
+           "feather": min(MAX_FEATHER, max(0, int(setting.get("feather", 0)))),
+           "shadow": min(100, max(0, int(setting.get("shadow", 0))))}
+    # Solo con color: así los ajustes de antes conservan su clave de caché
+    # (y sus videos ya renderizados).
+    if setting.get("back") == "color":
+        color = str(setting.get("color", ""))
+        out["back"] = "color"
+        out["color"] = color.lower() if HEX_RE.match(color) else "#000000"
+    return out
+
+
+def hex_rgb(color):
+    """(r, g, b) 0-255 de "#rrggbb"."""
+    return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _yuv709(r, g, b):
+    """Rango limitado BT.709: lo que mpv y los reproductores suponen para un
+    yuv420p HD sin etiqueta de color."""
+    r, g, b = r / 255, g / 255, b / 255
+    y = 16 + 46.559 * r + 156.629 * g + 15.812 * b
+    u = 128 - 25.664 * r - 86.336 * g + 112 * b
+    v = 128 + 112 * r - 101.730 * g - 10.270 * b
+    return tuple(min(255, max(0, round(c))) for c in (y, u, v))
 
 
 def cover_crop(src_w, src_h, out_w, out_h):
@@ -239,7 +265,14 @@ def filter_graph(setting, src_w, src_h, out_w, out_h, video=False):
     # Oscurecer (lut sobre la luma) y desenfocar a tamaño reducido; en RGB
     # y a tamaño completo un video de fondo usaba ~3 núcleos. Una imagen
     # se queda en RGB (yuv420 suaviza el color de los bordes).
-    if mode == "blur":
+    if mode == "blur" and s.get("back") == "color":
+        r, g, b = hex_rgb(s["color"])
+        if video:
+            yy, uu, vv = _yuv709(r, g, b)
+            back = f"lutyuv=y={yy}:u={uu}:v={vv}"
+        else:
+            back = f"lutrgb=r={r}:g={g}:b={b}"
+    elif mode == "blur":
         sigma = max(0.1, s["blur"] * out_w / 100 / BLUR_SCALE)
         k = max(0.0, 1 - s["dim"] / 100)
         dim = (f"lutyuv=y=val*{k:.3f}" if video

@@ -11,6 +11,7 @@ fondo (theme/palette_detect.py).
 """
 
 import hashlib
+import json
 import os
 import signal
 import subprocess
@@ -48,6 +49,9 @@ EDITOR_W, EDITOR_H = 680, 360
 LAYOUT_W, LAYOUT_H = 680, 120
 SIDE_W = 290
 HANDLE = 12
+SWATCH = 26
+SWATCH_GAP = 6
+N_SWATCHES = 7
 MIN_CROP = 0.05
 MODE_LABELS = {
     "fill": t("fondo", "modo_rellenar"),
@@ -127,6 +131,14 @@ class WallpaperAdjust:
         self.primary = max(self.monitors, key=lambda m: m["width"] / m["height"])["name"]
         self.current = self.primary
         self.drag = None
+        self.picking = False
+        self._pixels = None
+        self.palette = self._image_palette()
+        # Todos los monitores a la vez, salvo que ya se hayan guardado
+        # distintos (fuera del recorte, que depende de cada pantalla).
+        params = {json.dumps({k: v for k, v in st.items() if k != "crop"}, sort_keys=True)
+                  for st in self.settings.values()}
+        self.linked = len(params) <= 1
         self.applying = False
 
         self.accent = _rgb("myforegroundhover", (0.8, 0.6, 0.5))
@@ -162,9 +174,12 @@ class WallpaperAdjust:
         body.pack_start(side, False, False, 0)
 
         # --- izquierda: monitores + recorte
-        same = self._tool_button(t("fondo", "igual_en_todos"), t("fondo", "tip_igual_en_todos"), self._on_copy_all)
-        same.set_sensitive(len(self.monitors) > 1)
-        left.pack_start(self._header(self._section(t("fondo", "seccion_resultado")), same), False, False, 0)
+        scope, self.scope_buttons = self._segmented(
+            (("all", t("fondo", "aplicar_todos"), t("fondo", "tip_aplicar_todos")),
+             ("one", t("fondo", "aplicar_uno"), t("fondo", "tip_aplicar_uno"))),
+            "all" if self.linked else "one", self._on_scope)
+        scope.set_sensitive(len(self.monitors) > 1)
+        left.pack_start(self._header(self._section(t("fondo", "seccion_resultado")), scope), False, False, 0)
         self.layout_area = Gtk.DrawingArea()
         self.layout_area.set_size_request(LAYOUT_W, self._layout_height())
         self.layout_area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
@@ -206,8 +221,26 @@ class WallpaperAdjust:
 
         side.pack_start(self._header(self._section(t("fondo", "seccion_ajustes"))), False, False, 0)
         self.slider_boxes = {}
-        self.blur_scale = self._slider(side, t("fondo", "desenfoque"), 0.5, 10, 0.5, "blur")
-        self.dim_scale = self._slider(side, t("fondo", "oscurecer"), 0, 80, 5, "dim")
+        back_row = Gtk.Box(spacing=8)
+        back_row.get_style_context().add_class("wa-slider")
+        back_label = Gtk.Label(label=t("fondo", "capa_atras"))
+        back_label.get_style_context().add_class("wa-slider-label")
+        back_seg, self.back_buttons = self._segmented(
+            (("image", t("fondo", "atras_imagen"), t("fondo", "tip_atras_imagen")),
+             ("color", t("fondo", "atras_color"), t("fondo", "tip_atras_color"))),
+            "image", self._on_back)
+        back_row.pack_start(back_label, False, False, 0)
+        back_row.pack_end(back_seg, False, False, 0)
+        side.pack_start(back_row, False, False, 0)
+        self.back_row = back_row
+
+        self.back_stack = Gtk.Stack()
+        image_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.blur_scale = self._slider(image_page, t("fondo", "desenfoque"), 0.5, 10, 0.5, "blur")
+        self.dim_scale = self._slider(image_page, t("fondo", "oscurecer"), 0, 80, 5, "dim")
+        self.back_stack.add_named(image_page, "image")
+        self.back_stack.add_named(self._color_page(), "color")
+        side.pack_start(self.back_stack, False, False, 0)
         self.size_scale = self._slider(side, t("fondo", "tamano_capa"), fit.MIN_SIZE, 100, 5, "size",
                                        t("fondo", "tip_tamano_capa"))
         self.feather_scale = self._slider(side, t("fondo", "degradar_bordes"), 0, fit.MAX_FEATHER, 5, "feather",
@@ -277,6 +310,74 @@ class WallpaperAdjust:
         btn.connect("clicked", callback)
         return btn
 
+    @staticmethod
+    def _segmented(options, active, callback):
+        """Botones pegados de los que siempre queda uno marcado."""
+        box = Gtk.Box()
+        box.get_style_context().add_class("wa-segmented")
+        box.set_valign(Gtk.Align.CENTER)
+        buttons = {}
+        for key, text, tip in options:
+            btn = Gtk.ToggleButton(label=text)
+            btn.get_style_context().add_class("wa-seg")
+            btn.set_tooltip_text(tip)
+            btn.set_active(key == active)
+            buttons[key] = btn
+            box.pack_start(btn, False, False, 0)
+
+        def on_toggled(btn, key):
+            if box.syncing:
+                return
+            box.syncing = True
+            for k, b in buttons.items():
+                b.set_active(k == key)
+            box.syncing = False
+            callback(key)
+
+        box.syncing = False
+        for key, btn in buttons.items():
+            btn.connect("toggled", on_toggled, key)
+        return box, buttons
+
+    @staticmethod
+    def _set_segment(buttons, key):
+        box = next(iter(buttons.values())).get_parent()
+        box.syncing = True
+        for k, b in buttons.items():
+            b.set_active(k == key)
+        box.syncing = False
+
+    def _color_page(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        page.get_style_context().add_class("wa-slider")
+        top = Gtk.Box(spacing=8)
+        label = Gtk.Label(label=t("fondo", "color_imagen"))
+        label.get_style_context().add_class("wa-slider-label")
+        self.color_value = Gtk.Label()
+        self.color_value.get_style_context().add_class("wa-slider-value")
+        top.pack_start(label, False, False, 0)
+        top.pack_end(self.color_value, False, False, 0)
+        page.pack_start(top, False, False, 0)
+
+        strip = Gtk.Box(spacing=8)
+        strip.set_name("wa-swatches")
+        self.swatches = Gtk.DrawingArea()
+        self.swatches.set_size_request(N_SWATCHES * (SWATCH + SWATCH_GAP), SWATCH + 4)
+        self.swatches.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        self.swatches.connect("draw", self._draw_swatches)
+        self.swatches.connect("button-press-event", self._on_swatch_click)
+        self.swatches.set_tooltip_text(t("fondo", "tip_paleta_imagen"))
+        self.picker = Gtk.ToggleButton()
+        self.picker.add(svg_icon_image(DETECT_ICON, size=16))
+        self.picker.get_style_context().add_class("wa-link")
+        self.picker.set_tooltip_text(t("fondo", "tip_cuentagotas"))
+        self.picker.set_valign(Gtk.Align.CENTER)
+        self.picker.connect("toggled", self._on_picker)
+        strip.pack_start(self.swatches, False, False, 0)
+        strip.pack_end(self.picker, False, False, 0)
+        page.pack_start(strip, False, False, 0)
+        return page
+
     def _slider(self, parent, text, lo, hi, step, key, tip=None):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.get_style_context().add_class("wa-slider")
@@ -319,12 +420,20 @@ class WallpaperAdjust:
         self.feather_scale.set_value(s["feather"])
         self.shadow_scale.set_value(s["shadow"])
         self._syncing = False
+        color = s.get("back") == "color"
+        self._set_segment(self.back_buttons, "color" if color else "image")
+        self.back_stack.set_visible_child_name("color" if color else "image")
+        self.color_value.set_text(s.get("color", "").upper())
         visible = {"blur": s["mode"] == "blur", "dim": s["mode"] == "blur"}
         for key in ("size", "feather", "shadow"):
             visible[key] = s["mode"] in ("fit", "blur")
         # Atenuados, no ocultos: así el popup no cambia de alto con el modo.
         for key, box in self.slider_boxes.items():
             box.set_sensitive(visible[key])
+        self.back_row.set_sensitive(s["mode"] == "blur")
+        self.back_stack.set_sensitive(s["mode"] == "blur")
+        if s["mode"] != "blur" and self.picker.get_active():
+            self.picker.set_active(False)
         self.editor_label.set_text(t("fondo", "seccion_recorte", monitor=name,
                                      size=f"{m['width']}×{m['height']}"))
         self._redraw()
@@ -332,6 +441,116 @@ class WallpaperAdjust:
     def _redraw(self):
         self.layout_area.queue_draw()
         self.editor.queue_draw()
+        self.swatches.queue_draw()
+
+    def _changed(self):
+        """Tras editar el monitor actual: con "Todos", lo copia a los demás."""
+        if self.linked:
+            src = self.settings[self.current]
+            for m in self.monitors:
+                if m["name"] == self.current:
+                    continue
+                st = dict(src)
+                st["crop"] = (self._matching_crop(src["crop"], m) if src["mode"] == "fill"
+                              else list(src["crop"]))
+                self.settings[m["name"]] = st
+        self._redraw()
+
+    def _matching_crop(self, crop, m):
+        """Rellenar en otro monitor: mismo centro y mismo acercamiento
+        respecto a su recorte completo, con la proporción de ese monitor."""
+        cur = self._monitor(self.current)
+        ref = fit.cover_crop(self.src_w, self.src_h, cur["width"], cur["height"])
+        z = min(1.0, crop[2] / ref[2])
+        other = fit.cover_crop(self.src_w, self.src_h, m["width"], m["height"])
+        w, h = other[2] * z, other[3] * z
+        cx, cy = crop[0] + crop[2] / 2, crop[1] + crop[3] / 2
+        return [min(max(0.0, cx - w / 2), 1 - w), min(max(0.0, cy - h / 2), 1 - h), w, h]
+
+    # --- color de la capa de atrás -----------------------------------
+
+    def _image_palette(self):
+        """Colores dominantes de la imagen, de oscuro a claro."""
+        try:
+            from PIL import Image
+            img = Image.open(self.still).convert("RGB")
+            img.thumbnail((150, 150))
+            quant = img.quantize(colors=N_SWATCHES, method=Image.Quantize.MEDIANCUT)
+            pal = quant.getpalette()
+            idx = [i for _c, i in sorted(quant.getcolors(N_SWATCHES) or [], reverse=True)]
+        except (OSError, ValueError):
+            return ["#000000"]
+        colors = [tuple(pal[i * 3:i * 3 + 3]) for i in idx]
+        colors.sort(key=lambda c: 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2])
+        return ["#%02x%02x%02x" % c for c in colors]
+
+    def _set_color(self, color):
+        s = self.settings[self.current]
+        s["back"], s["color"] = "color", color
+        self.color_value.set_text(color.upper())
+        self._changed()
+
+    def _on_back(self, key):
+        s = self.settings[self.current]
+        if key == "color":
+            self._set_color(s.get("color") or (self.palette[0] if self.palette else "#000000"))
+            self.back_stack.set_visible_child_name("color")
+        else:
+            s.pop("back", None)
+            self.back_stack.set_visible_child_name("image")
+            self.picker.set_active(False)
+            self._changed()
+
+    def _draw_swatches(self, _area, cr):
+        current = self.settings[self.current].get("color")
+        for i, color in enumerate(self.palette):
+            x = i * (SWATCH + SWATCH_GAP) + 2
+            r, g, b = fit.hex_rgb(color)
+            self._rounded(cr, x, 2, SWATCH, SWATCH, 5)
+            cr.set_source_rgb(r / 255, g / 255, b / 255)
+            cr.fill_preserve()
+            cr.set_line_width(2 if color == current else 1)
+            if color == current:
+                cr.set_source_rgb(*self.accent)
+            else:
+                cr.set_source_rgba(*self.fg, 0.2)
+            cr.stroke()
+
+    @staticmethod
+    def _rounded(cr, x, y, w, h, r):
+        cr.new_sub_path()
+        cr.arc(x + w - r, y + r, r, -1.5708, 0)
+        cr.arc(x + w - r, y + h - r, r, 0, 1.5708)
+        cr.arc(x + r, y + h - r, r, 1.5708, 3.1416)
+        cr.arc(x + r, y + r, r, 3.1416, 4.7124)
+        cr.close_path()
+
+    def _on_swatch_click(self, _w, event):
+        i = int(event.x // (SWATCH + SWATCH_GAP))
+        if event.button == 1 and 0 <= i < len(self.palette):
+            self.picker.set_active(False)
+            self._set_color(self.palette[i])
+        return True
+
+    def _on_picker(self, btn):
+        self.picking = btn.get_active()
+        win = self.editor.get_window()
+        if win:
+            win.set_cursor(Gdk.Cursor.new_from_name(self.editor.get_display(), "crosshair")
+                           if self.picking else None)
+
+    def _sample(self, wx, wy):
+        """Color del pixbuf de trabajo bajo (wx, wy) del editor, o None."""
+        ix, iy, iw, ih = self._image_rect()
+        if not (ix <= wx < ix + iw and iy <= wy < iy + ih):
+            return None
+        pb = self.pixbuf
+        if self._pixels is None:
+            self._pixels = pb.get_pixels()
+        px = min(pb.get_width() - 1, int((wx - ix) / iw * pb.get_width()))
+        py = min(pb.get_height() - 1, int((wy - iy) / ih * pb.get_height()))
+        o = py * pb.get_rowstride() + px * pb.get_n_channels()
+        return "#%02x%02x%02x" % tuple(self._pixels[o:o + 3])
 
     # --- geometría ---------------------------------------------------
 
@@ -470,7 +689,11 @@ class WallpaperAdjust:
             dw, dh = cw_px * k, ch_px * k
             self._paint_region(cr, self.pixbuf, s["crop"], x0 + (w0 - dw) / 2, y0 + (h0 - dh) / 2, dw, dh)
         else:
-            if mode == "blur":
+            if mode == "blur" and s.get("back") == "color":
+                r, g, b = fit.hex_rgb(s["color"])
+                cr.set_source_rgb(r / 255, g / 255, b / 255)
+                cr.paint()
+            elif mode == "blur":
                 cover = max(m["width"] / cw_px, m["height"] / ch_px)
                 radius = s["blur"] * m["width"] / 100 / cover * (BLUR_BASE / self.src_w)
                 bg = self._blurred(radius)
@@ -556,6 +779,12 @@ class WallpaperAdjust:
     def _on_press(self, _w, event):
         if event.button != 1:
             return False
+        if self.picking:
+            color = self._sample(event.x, event.y)
+            if color:
+                self.picker.set_active(False)
+                self._set_color(color)
+            return True
         rx, ry, rw, rh = self._crop_widget_rect()
         crop = list(self.settings[self.current]["crop"])
         for i, (hx, hy) in enumerate(self._corners(rx, ry, rw, rh)):
@@ -576,6 +805,8 @@ class WallpaperAdjust:
             self.editor.get_window().set_cursor(None)
 
     def _on_motion(self, _w, event):
+        if self.picking:
+            return
         if not self.drag:
             rx, ry, rw, rh = self._crop_widget_rect()
             cursor = None
@@ -599,7 +830,7 @@ class WallpaperAdjust:
             mx = min(max(0.0, (event.x - ix) / iw), 1.0)
             my = min(max(0.0, (event.y - iy) / ih), 1.0)
             s["crop"] = self._resize(fx, fy, mx, my)
-        self._redraw()
+        self._changed()
 
     def _resize(self, fx, fy, mx, my):
         dw_px = max(abs(mx - fx) * self.src_w, 1)
@@ -645,7 +876,7 @@ class WallpaperAdjust:
         nx = min(max(0.0, cx - nw / 2), 1 - nw)
         ny = min(max(0.0, cy - nh / 2), 1 - nh)
         s["crop"] = [nx, ny, nw, nh]
-        self._redraw()
+        self._changed()
         return True
 
     # --- controles ---------------------------------------------------
@@ -673,6 +904,7 @@ class WallpaperAdjust:
         elif previous == "fill" and mode != "fill":
             # Con el recorte del monitor, ajustar se vería igual que rellenar.
             s["crop"] = list(fit.FULL)
+        self._changed()
         self._select(self.current)
 
     @staticmethod
@@ -685,23 +917,16 @@ class WallpaperAdjust:
         if getattr(self, "_syncing", False):
             return
         self.settings[self.current][key] = round(v, 1) if key == "blur" else int(v)
-        self._redraw()
+        self._changed()
 
     def _on_reset(self, _btn):
         s = self.settings[self.current]
         s["crop"] = self._default_crop(s["mode"])
-        self._redraw()
+        self._changed()
 
-    def _on_copy_all(self, _btn):
-        src = self.settings[self.current]
-        for m in self.monitors:
-            if m["name"] == self.current:
-                continue
-            s = dict(src)
-            s["crop"] = (self._default_crop("fill", m["name"]) if src["mode"] == "fill"
-                         else list(src["crop"]))
-            self.settings[m["name"]] = s
-        self._redraw()
+    def _on_scope(self, key):
+        self.linked = key == "all"
+        self._changed()
 
     def _on_layout_click(self, _w, event):
         for m, x, y, w, h in self._monitor_boxes():
@@ -712,6 +937,9 @@ class WallpaperAdjust:
 
     def _on_key(self, _w, event):
         if event.keyval == Gdk.KEY_Escape:
+            if self.picking:
+                self.picker.set_active(False)
+                return True
             self.window.destroy()
             return True
         if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
