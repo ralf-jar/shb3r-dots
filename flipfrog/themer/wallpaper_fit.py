@@ -13,7 +13,7 @@ se degradan), "shadow" (opacidad de su sombra), y en Doble capa
 de la imagen desenfocada (solo se guardan con color) y "dim_target":
 "front"/"both" para oscurecer la capa de encima o las dos (sin la clave,
 solo la de atrás)}; además
-"detect_palette", el switch de sacar la paleta del tema del fondo. Un archivo sin ajustes usa el de siempre (rellenar
+"prerender_video" (switch del popup). Un archivo sin ajustes usa el de siempre (rellenar
 centrado), así que el ajuste también vale cuando lo pone un tema.
 
 Imágenes y gifs se renderizan con ffmpeg al tamaño físico de cada salida
