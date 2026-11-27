@@ -42,6 +42,7 @@ TOGGLE_CSS = os.path.join(SCRIPTS_DIR, "toggles", "toggle_common.css")
 DETECT_ICON = os.path.join(SCRIPTS_DIR, "theme", "icons", "detect.svg")
 RENDER_ICON = os.path.join(SCRIPTS_DIR, "theme", "icons", "download.svg")
 LOCK = "/tmp/wallpaper-adjust.pid"
+RADIUS_FILE = os.path.join(THEMER_DIR, "corner-radius.json")
 STILL_CACHE = os.path.expanduser("~/.cache/flipfrog-wallpaper-fit/stills")
 
 PREVIEW_MAX = 1600       # lado largo del pixbuf de trabajo
@@ -152,6 +153,7 @@ class WallpaperAdjust:
         self.linked = len(params) <= 1
         self.applying = False
 
+        self.theme_radius = self._read_theme_radius()
         self.accent = _rgb("myforegroundhover", (0.8, 0.6, 0.5))
         self.fg = _rgb("myforeground", (1, 1, 1))
 
@@ -270,6 +272,19 @@ class WallpaperAdjust:
         self.feather_scale = self._slider(side, t("fondo", "degradar_bordes"), 0, fit.MAX_FEATHER, 5, "feather",
                                           t("fondo", "tip_degradar_bordes"))
         self.shadow_scale = self._slider(side, t("fondo", "sombra"), 0, 100, 5, "shadow", t("fondo", "tip_sombra"))
+        round_row = Gtk.Box(spacing=8)
+        round_row.get_style_context().add_class("wa-slider")
+        round_row.set_tooltip_text(t("fondo", "tip_redondeo_tema", radio=self.theme_radius))
+        round_label = Gtk.Label(label=t("fondo", "redondeo_tema"))
+        round_label.get_style_context().add_class("wa-slider-label")
+        self.round_switch = Gtk.Switch()
+        self.round_switch.get_style_context().add_class("toggle-row-switch")
+        self.round_switch.set_valign(Gtk.Align.CENTER)
+        self.round_switch.connect("notify::active", self._on_round)
+        round_row.pack_start(round_label, False, False, 0)
+        round_row.pack_end(self.round_switch, False, False, 0)
+        side.pack_start(round_row, False, False, 0)
+        self.slider_boxes["round"] = round_row
 
         options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         options.pack_start(self._header(self._section(t("fondo", "seccion_opciones"))), False, False, 0)
@@ -454,11 +469,15 @@ class WallpaperAdjust:
         color = s.get("back") == "color"
         self._set_segment(self.back_buttons, "color" if color else "image")
         self._set_segment(self.dim_buttons, s.get("dim_target", "back"))
+        self._syncing = True
+        self.round_switch.set_active(bool(s.get("round")))
+        self._syncing = False
         self.back_stack.set_visible_child_name("color" if color else "image")
         self.color_value.set_text(s.get("color", "").upper())
         visible = {"blur": s["mode"] == "blur", "dim": s["mode"] == "blur"}
         for key in ("size", "feather", "shadow"):
             visible[key] = s["mode"] == "blur"
+        visible["round"] = s["mode"] == "blur" and self.theme_radius > 0
         # Atenuados, no ocultos: así el popup no cambia de alto con el modo.
         for key, box in self.slider_boxes.items():
             box.set_sensitive(visible[key])
@@ -483,6 +502,8 @@ class WallpaperAdjust:
                 if m["name"] == self.current:
                     continue
                 st = dict(src)
+                if src.get("round"):
+                    st["round"] = self._round_px(m)
                 st["crop"] = (self._matching_crop(src["crop"], m) if src["mode"] == "fill"
                               else list(src["crop"]))
                 self.settings[m["name"]] = st
@@ -520,6 +541,29 @@ class WallpaperAdjust:
         s = self.settings[self.current]
         s["back"], s["color"] = "color", color
         self.color_value.set_text(color.upper())
+        self._changed()
+
+    @staticmethod
+    def _read_theme_radius():
+        """Redondeo del tema (el mismo que decorations.lua: 15 si no hay archivo)."""
+        try:
+            with open(RADIUS_FILE) as f:
+                return max(0, int(json.load(f).get("radius", 15)))
+        except (OSError, ValueError, TypeError, AttributeError):
+            return 15
+
+    def _round_px(self, m):
+        """Radio del tema en pixeles físicos de ese monitor (como las ventanas)."""
+        return max(1, round(self.theme_radius * m["width"] / max(1, m["lw"])))
+
+    def _on_round(self, switch, _param):
+        if getattr(self, "_syncing", False):
+            return
+        s = self.settings[self.current]
+        if switch.get_active() and self.theme_radius > 0:
+            s["round"] = self._round_px(self._monitor(self.current))
+        else:
+            s.pop("round", None)
         self._changed()
 
     def _on_dim_target(self, key):
@@ -748,6 +792,10 @@ class WallpaperAdjust:
             fx, fy = x0 + (w0 - dw) / 2, y0 + (h0 - dh) / 2
             if s["shadow"]:
                 self._paint_shadow(cr, s["shadow"], x0, y0, w0, h0, fx, fy, dw, dh)
+            if s.get("round"):
+                cr.save()
+                self._rounded(cr, fx, fy, dw, dh, min(s["round"] * w0 / m["width"], dw / 2, dh / 2))
+                cr.clip()
             if s["feather"]:
                 cr.push_group()
                 self._paint_region(cr, self.pixbuf, s["crop"], fx, fy, dw, dh)
@@ -766,6 +814,8 @@ class WallpaperAdjust:
                     cr.rectangle(fx, fy, dw, dh)
                     cr.set_source_rgba(0, 0, 0, s["dim"] / 100)
                     cr.fill()
+            if s.get("round"):
+                cr.restore()
         cr.restore()
 
     def _draw_layout(self, _area, cr):

@@ -12,7 +12,9 @@ se degradan), "shadow" (opacidad de su sombra), y en Doble capa
 "back": "color" + "color": "#rrggbb" para un color sólido atrás en vez
 de la imagen desenfocada (solo se guardan con color) y "dim_target":
 "front"/"both" para oscurecer la capa de encima o las dos (sin la clave,
-solo la de atrás)}; además
+solo la de atrás) y "round": radio en pixeles físicos de las esquinas
+de la imagen de encima (el redondeo del tema al aplicar; sin la clave,
+esquinas rectas)}; además
 "prerender_video" (switch del popup). Un archivo sin ajustes usa el de siempre (rellenar
 centrado), así que el ajuste también vale cuando lo pone un tema.
 
@@ -67,6 +69,7 @@ def collapse_home(path):
 
 RENDER_CACHE_MAX = 40
 VIDEO_CACHE = os.path.join(RENDER_CACHE, "videos")
+MASK_CACHE = os.path.join(RENDER_CACHE, "masks")
 VIDEO_CACHE_MAX = 6
 ENCODERS = (
     ["-c:v", "hevc_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "30", "-b:v", "0", "-tag:v", "hvc1"],
@@ -187,7 +190,45 @@ def normalized(setting):
         out["color"] = color.lower() if HEX_RE.match(color) else "#000000"
     if setting.get("dim_target") in ("front", "both"):
         out["dim_target"] = setting["dim_target"]
+    try:
+        radius = int(setting.get("round") or 0)
+    except (TypeError, ValueError):
+        radius = 0
+    if mode == "blur" and radius > 0:
+        out["round"] = min(radius, 500)
     return out
+
+
+def _mask_png(fw, fh, feather, radius):
+    """Máscara de alfa de la imagen de encima con esquinas redondeadas (y
+    bordes degradados si `feather`), como PNG para el filtro movie: drawbox
+    no redondea y geq necesitaría expresiones con comas."""
+    key = hashlib.sha1(f"{fw}x{fh}:{feather}:{radius}".encode()).hexdigest()[:16]
+    target = os.path.join(MASK_CACHE, key + ".png")
+    if os.path.isfile(target):
+        return target
+    from PIL import Image, ImageDraw, ImageFilter
+    if feather:
+        # Mismas proporciones que la máscara de drawbox + gblur de filter_graph.
+        mw, mh = max(8, fw // BLUR_SCALE), max(8, fh // BLUR_SCALE)
+        edge = max(1.0, feather / 100 * min(mw, mh))
+        inset = max(1, round(edge / 2))
+        img = Image.new("L", (mw, mh), 0)
+        ImageDraw.Draw(img).rounded_rectangle((inset, inset, mw - inset - 1, mh - inset - 1),
+                                              radius=radius / BLUR_SCALE, fill=255)
+        img = img.filter(ImageFilter.GaussianBlur(max(0.5, edge / 4)))
+        img = img.point(lambda v: v * v // 255).resize((fw, fh), Image.BILINEAR)
+    else:
+        # Al doble y reducida: bordes de las esquinas suavizados.
+        img = Image.new("L", (fw * 2, fh * 2), 0)
+        ImageDraw.Draw(img).rounded_rectangle((0, 0, fw * 2 - 1, fh * 2 - 1), radius=radius * 2, fill=255)
+        img = img.resize((fw, fh), Image.LANCZOS)
+    os.makedirs(MASK_CACHE, exist_ok=True)
+    tmp = target + ".tmp.png"
+    img.save(tmp)
+    os.replace(tmp, target)
+    _prune_cache(MASK_CACHE)
+    return target
 
 
 def dims(setting):
@@ -300,7 +341,13 @@ def filter_graph(setting, src_w, src_h, out_w, out_h, video=False):
     if dim_front:
         scaler = f"{scaler},{dim}"
     front = f"[fgsrc]scale={fw}:{fh}:{scaler}[fg];"
-    if feather:
+    radius = min(s.get("round", 0), fw // 2, fh // 2)
+    if radius:
+        mask = _mask_png(fw, fh, feather, radius)
+        front = (f"[fgsrc]scale={fw}:{fh}:{scaler},format={'yuva420p' if video else 'gbrap'}[fgc];"
+                 f"movie={mask},format=gray[mask];"
+                 f"[fgc][mask]alphamerge[fg];")
+    elif feather:
         # Máscara: rectángulo blanco con borde negro, desenfocada a 1/4 y
         # escalada. gblur en gray deja la máscara entre 7 y 235 (el centro
         # quedaba 8 % transparente y el borde nunca en 0): el lut la lleva a
