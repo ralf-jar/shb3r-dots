@@ -929,6 +929,7 @@
   {"modulo": "fondo", "codigo": "error_recargar", "texto": "Los colores se guardaron, pero falló la recarga del tema"},
   {"modulo": "fondo", "codigo": "video_listo", "texto": "Listo: {nombre} ya está renderizado con su ajuste y usa la misma CPU que un video normal"},
   {"modulo": "fondo", "codigo": "video_error", "texto": "No se pudo renderizar {nombre}; se sigue aplicando el ajuste en vivo"},
+  {"modulo": "fondo", "codigo": "render_error", "texto": "No se pudo ajustar {nombre}: se puso sin ajuste"},
   {"modulo": "fondo", "codigo": "prerender", "texto": "Renderizar el video"},
   {"modulo": "fondo", "codigo": "tip_prerender", "texto": "ffmpeg crea una sola vez, en segundo plano, una copia del video ya ajustada para cada monitor. Mientras tanto el ajuste se aplica en vivo; al terminar el fondo cambia solo a la copia. Con NVIDIA usa la GPU (NVENC)"},
   {"modulo": "fondo", "codigo": "tamano_capa", "texto": "Tamaño de la imagen"},

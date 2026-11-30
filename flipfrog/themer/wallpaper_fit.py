@@ -340,8 +340,14 @@ def filter_graph(setting, src_w, src_h, out_w, out_h, video=False):
     s = normalized(setting)
     x, y, w, h = s["crop"]
     cw, ch = max(2, round(w * src_w)), max(2, round(h * src_h))
+    if (cw, ch) != (src_w, src_h):
+        # Recorte en pares: con yuv420 (JPEG, video) ffmpeg redondea el
+        # crop a pares por su cuenta y el siguiente crop del grafo, calculado
+        # con la medida impar, ya no cabía (fallaba y quedaba sin ajuste).
+        cw, ch = max(2, cw - cw % 2), max(2, ch - ch % 2)
     cx, cy = round(x * src_w), round(y * src_h)
     cx, cy = min(cx, src_w - cw), min(cy, src_h - ch)
+    cx, cy = max(0, cx - cx % 2), max(0, cy - cy % 2)
     pre = f"crop={cw}:{ch}:{cx}:{cy}," if (cw, ch) != (src_w, src_h) else ""
     # Lanczos en imágenes (se renderizan una vez); en video, bicúbico.
     lanczos = "flags=bicubic" if video else "flags=lanczos"
@@ -647,8 +653,11 @@ def apply(path, palette_box=None):
             message = t("fondo", "video_error", nombre=os.path.basename(path))
         _prune_cache(VIDEO_CACHE, VIDEO_CACHE_MAX)
     elif not video:
-        # Deja los renders en caché: `set` ya solo los muestra.
-        wallpaper.fitted_jobs(path, path)
+        # Deja los renders en caché: `set` ya solo los muestra. Si uno
+        # falla, `set` pondría la imagen sin ajuste: avisarlo en el popup.
+        for m, st, src in plan(path):
+            if st and not render(path, st, m["width"], m["height"], src):
+                message = t("fondo", "render_error", nombre=os.path.basename(path))
     colors = None
     palette_detect = None
     if palette_box:
