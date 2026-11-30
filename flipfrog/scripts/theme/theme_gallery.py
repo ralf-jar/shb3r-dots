@@ -56,10 +56,13 @@ GRID_ROWS = 4
 CARD_RATIO = 0.62
 THUMB_WORKERS = 4
 REBUILD_DELAY_MS = 150
-# La ventana se muestra cuando ya terminó el cambio a WORKSPACE: duración
-# de la animación "workspaces" × ENTER_MARGIN (con un video en el
-# workspace que sale, el deslizamiento tarda más en verse terminado).
+# La ventana mapea al instante (así recibe el teclado) pero invisible
+# (clase "entering") hasta que termina el cambio a WORKSPACE: duración de
+# la animación "workspaces" × ENTER_MARGIN (con un video en el workspace
+# que sale, el deslizamiento tarda más en verse terminado). Mientras,
+# arma las tarjetas y carga miniaturas; luego entra con un fundido (CSS).
 ENTER_MARGIN = 1.6
+THUMB_FADE_DELAY_MS = 16
 FAV_BADGE_W = 22
 STRIP_DOT = 9      # tira de colores de cada tarjeta
 STRIP_GAP = 4
@@ -143,14 +146,10 @@ def _theme_kind(fname):
 
 class ThemeGallery:
     def __init__(self):
-        # La regla de ventana de windowrules.lua (workspace = WORKSPACE) la
-        # manda ahí al mapear; antes se cambia al workspace vacío y la
-        # ventana se muestra al terminar la animación (si no, se encimaba
-        # sobre el workspace que va saliendo).
+        # El cambio al workspace lo hace la regla de ventana de
+        # windowrules.lua (workspace = WORKSPACE) al mapear.
         self.previous_ws = _active_workspace()
         enter_ms = int(_workspace_anim_ms() * ENTER_MARGIN)
-        if enter_ms:
-            _focus_workspace({"name": WORKSPACE[len("name:"):]})
 
         load_module_css(TOGGLE_CSS)
         load_module_css(CSS_FILE)
@@ -211,15 +210,15 @@ class ThemeGallery:
         self.window.connect("destroy", self._on_destroy)
         GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self._on_sigterm)
         if enter_ms:
-            GLib.timeout_add(enter_ms, self._show)
-        else:
-            self._show()
-
-    def _show(self):
+            self.window.get_style_context().add_class("entering")
+            GLib.timeout_add(enter_ms, self._reveal)
         self.window.show_all()
         self._sync_filter_buttons()
         if self.selected:
             self.panel.select(self.selected)
+
+    def _reveal(self):
+        self.window.get_style_context().remove_class("entering")
         return False
 
     # ---- tamaño ----------------------------------------------------------------
@@ -651,9 +650,14 @@ class ThemeGallery:
         card = self.cards.get(fname)
         if generation != self._generation or card is None:
             return False
-        card.slot.add(Gtk.Image.new_from_pixbuf(pixbuf))
+        image = Gtk.Image.new_from_pixbuf(pixbuf)
+        image.get_style_context().add_class("tg-thumb")
+        card.slot.add(image)
         card.slot.get_style_context().remove_class("tg-placeholder")
         card.slot.show_all()
+        # Un cuadro después: la transición de opacidad necesita que la
+        # imagen ya se haya dibujado una vez en 0.
+        GLib.timeout_add(THUMB_FADE_DELAY_MS, lambda: image.get_style_context().add_class("loaded") or False)
         return False
 
     def _on_card_clicked(self, _btn, fname):
