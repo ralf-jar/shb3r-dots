@@ -27,7 +27,9 @@ import palette_detect
 
 PANEL_W = 460
 MOCK_RATIO = 0.62
-PREVIEW_MAX = 1000   # lado largo del pixbuf del fondo (vista previa + cuentagotas)
+PREVIEW_MAX = 1000
+FADE_MS = 220        # fundido de la vista previa al llegar el fondo
+FADE_STEP_MS = 16   # lado largo del pixbuf del fondo (vista previa + cuentagotas)
 DETECT_ICON = os.path.join(tm.ICONS_DIR, "detect.svg")
 SAVE_ICON = os.path.join(tm.ICONS_DIR, "save-theme.svg")
 
@@ -66,6 +68,9 @@ class ThemeEditorPanel:
         self._pixels = None
         self._syncing = False
         self._active = None
+        self.loading = set()   # fondos que se están leyendo (skeleton)
+        self._fade = 1.0
+        self._fade_id = None
         self.radius = tm.current_radius()
         self.family = theme_preset.current_font_family()
 
@@ -210,6 +215,7 @@ class ThemeEditorPanel:
         self._pixels = None
         if fname not in self.previews:
             self.previews[fname] = None
+            self.loading.add(fname)
             path = tc.theme_wallpaper(lines) if lines else None
             threading.Thread(target=self._load_preview, args=(fname, path), daemon=True).start()
         self.mock.queue_draw()
@@ -227,10 +233,25 @@ class ThemeEditorPanel:
 
     def _preview_loaded(self, fname, result):
         self.previews[fname] = result
+        self.loading.discard(fname)
         if fname == self.fname:
             self._pixels = None
-            self.mock.queue_draw()
+            self._start_fade()
         return False
+
+    def _start_fade(self):
+        self._fade = 0.0
+        if self._fade_id:
+            GLib.source_remove(self._fade_id)
+        self._fade_id = GLib.timeout_add(FADE_STEP_MS, self._fade_tick)
+
+    def _fade_tick(self):
+        self._fade = min(1.0, self._fade + FADE_STEP_MS / FADE_MS)
+        self.mock.queue_draw()
+        if self._fade >= 1.0:
+            self._fade_id = None
+            return False
+        return True
 
     def _sync_state(self, recheck=False):
         """recheck: volver a leer qué tema está aplicado (lee todos los
@@ -359,10 +380,23 @@ class ThemeEditorPanel:
     # ---- vista previa + cuentagotas ----------------------------------------
 
     def _draw_mock(self, area, cr):
+        w, h = area.get_allocated_width(), area.get_allocated_height()
+        if self.fname in self.loading:
+            # Skeleton mientras se lee el fondo.
+            theme_mockup.rounded(cr, 0, 0, w, h, self.radius)
+            fg = self.work.get("myforeground") or {"r": 255, "g": 255, "b": 255}
+            cr.set_source_rgba(fg["r"] / 255, fg["g"] / 255, fg["b"] / 255, 0.08)
+            cr.fill()
+            return
         preview = self.previews.get(self.fname)
         pb, blur = preview if preview else (None, None)
-        theme_mockup.draw(cr, area.get_allocated_width(), area.get_allocated_height(), self.work, pb,
-                          self.radius, self.family, wallpaper_only=bool(self.picking), blur=blur)
+        if self._fade < 1.0:
+            cr.push_group()
+        theme_mockup.draw(cr, w, h, self.work, pb, self.radius, self.family,
+                          wallpaper_only=bool(self.picking), blur=blur)
+        if self._fade < 1.0:
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(self._fade)
 
     def _sample(self, x, y):
         preview = self.previews.get(self.fname)

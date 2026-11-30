@@ -4,10 +4,22 @@
    translúcido para que se vea el wallpaper detrás (blur de Hyprland). */
 #tg-window {
     background-color: @mybackground;
+    transition: background-color 250ms ease-out;
 }
 
 #tg-root {
     padding: 18px 48px 24px 48px;
+    transition: opacity 250ms ease-out;
+}
+
+/* Mientras el workspace se desliza (theme_gallery.py, ENTER_MARGIN): la
+   ventana ya tiene el foco pero no se ve; al quitar la clase, fundido. */
+#tg-window.entering {
+    background-color: transparent;
+}
+
+#tg-window.entering #tg-root {
+    opacity: 0;
 }
 
 /* Fondo sólido (el tono de @mybackground casi opaco): la ventana no
@@ -140,9 +152,27 @@
     border-color: @myforegroundhover;
 }
 
+/* Skeleton: tarjeta vacía que pulsa hasta que llega su miniatura. Solo
+   opacidad en el keyframe (un color de @define-color quedaría horneado). */
 .tg-placeholder {
-    background-color: alpha(@myforeground, 0.06);
+    background-color: alpha(@myforeground, 0.08);
     border-radius: 5px;
+    animation: tg-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes tg-pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.45; }
+    100% { opacity: 1; }
+}
+
+.tg-thumb {
+    opacity: 0;
+    transition: opacity 220ms ease-out;
+}
+
+.tg-thumb.loaded {
+    opacity: 1;
 }
 
 .tg-name {
