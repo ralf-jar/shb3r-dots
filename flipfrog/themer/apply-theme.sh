@@ -18,7 +18,7 @@ COLORS_CSS="$SCRIPT_DIR/colors.css"
 LAST_GOOD="$SCRIPT_DIR/.colors.css.lastgood"
 RELOAD_SCRIPT="$SCRIPT_DIR/reload.sh"
 
-# Mismas 8 propiedades que theme-editor.py (PROPERTIES) -- un .theme sin
+# Mismas 8 propiedades que scripts/theme/theme_colors.py (PROPERTIES) -- un .theme sin
 # alguna de estas está incompleto (guardado a mano, copiado de otro
 # sistema, truncado por una escritura interrumpida) y no debe llegar a
 # pisar colors.css.

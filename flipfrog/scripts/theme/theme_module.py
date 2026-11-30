@@ -47,7 +47,6 @@ APPLY_SCRIPT = os.path.join(THEMER_DIR, "apply-theme.sh")
 FAVORITES_FILE = os.path.join(THEMER_DIR, "favorites.json")
 ROTATION_CONFIG = os.path.join(THEMER_DIR, "rotation.json")
 ROTATOR_SCRIPT = os.path.join(SCRIPT_DIR, "theme-rotator.py")
-THEME_EDITOR_SCRIPT = os.path.join(SCRIPT_DIR, "theme-editor.py")
 THEME_GALLERY_SCRIPT = os.path.join(SCRIPT_DIR, "theme_gallery.py")
 CURSOR_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "cursor_picker.py")
 ICON_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "icon_picker.py")
@@ -258,12 +257,6 @@ def apply_theme(fname):
         proc.wait()
         suppress_close(3.0)
     threading.Thread(target=wait, daemon=True).start()
-
-
-def open_theme_editor():
-    subprocess.Popen(["python3", THEME_EDITOR_SCRIPT],
-                      start_new_session=True,
-                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def open_google_fonts():

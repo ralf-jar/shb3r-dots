@@ -247,11 +247,10 @@ hl.layer_rule({
     ignore_alpha = 0.02
 })
 
--- Mismo blur que el dashboard (ver bloque de arriba) para las dos
--- ventanas standalone rediseñadas con la misma línea minimalista
--- (services/services_popup.py -- "Servicios", abierta desde la pestaña
--- "Procesos"; theme/theme-editor.py -- editor de temas): antes de esto
--- las dos solo pintaban su #container/#services-container con
+-- Mismo blur que el dashboard (ver bloque de arriba) para la ventana
+-- standalone de servicios (services/services_popup.py -- "Servicios",
+-- abierta desde la pestaña "Procesos"): antes de esto
+-- solo pintaba su #services-container con
 -- background-color a un alpha fijo -- un tinte plano sobre lo que
 -- estuviera atrás, sin desenfoque real (mismo problema que tenía el
 -- dashboard antes de este mecanismo). ignore_alpha=0.02 aplica igual acá
@@ -261,13 +260,6 @@ hl.layer_rule({
 -- que esté REALMENTE atrás, no saltar al wallpaper).
 hl.layer_rule({
     match = { namespace = "services-popup" },
-    blur = true,
-    xray = false,
-    ignore_alpha = 0.02
-})
-
-hl.layer_rule({
-    match = { namespace = "theme-editor" },
     blur = true,
     xray = false,
     ignore_alpha = 0.02
@@ -498,6 +490,6 @@ hl.layer_rule({
 -- (waybar_lib._PopupAnimation); la de Hyprland escalaría la superficie
 -- entera, que es pantalla completa.
 hl.layer_rule({
-    match = { namespace = "^(dashboard|calendar|calendar-sync|volume-mixer|volume-simple|sink-selector|brightness|cursor-picker|icon-picker|boot-picker|theme-editor|google-fonts|firewall-popup|firewall-log|keybinds-popup|download-popup|alarms|bandcamp-radio|disk-usage|services-popup|app-launcher|audiobook-popup|vpn-config|notification-history|wallpaper-adjust)$" },
+    match = { namespace = "^(dashboard|calendar|calendar-sync|volume-mixer|volume-simple|sink-selector|brightness|cursor-picker|icon-picker|boot-picker|google-fonts|firewall-popup|firewall-log|keybinds-popup|download-popup|alarms|bandcamp-radio|disk-usage|services-popup|app-launcher|audiobook-popup|vpn-config|notification-history|wallpaper-adjust)$" },
     no_anim = true
 })

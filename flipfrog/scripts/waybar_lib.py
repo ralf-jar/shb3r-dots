@@ -171,7 +171,6 @@ GROUP_LOCKS = [
     "/tmp/dashboard.pid",
     "/tmp/calendar.pid",
     "/tmp/calendar-sync.pid",
-    "/tmp/theme-editor.pid",
     "/tmp/google-fonts.pid",
     "/tmp/cursor-picker.pid",
     "/tmp/icon-picker.pid",
@@ -262,7 +261,7 @@ def build_layer_window(namespace, css_file):
 
     def _on_background_click(_widget, _event):
         # Grab de GTK activo (menú/combo abierto) -> no cerrar. No cubre
-        # popovers, ver theme-editor.py (ColorButton/show-editor).
+        # popovers (por eso no se usa Gtk.ColorButton en un popup).
         if Gtk.grab_get_current() is not None:
             return True
         if time.time() < _suppress_close_until:
