@@ -70,7 +70,7 @@
     color: @myforeground;
     border: none;
     box-shadow: none;
-    border-radius: 4px;
+    border-radius: 5px;
     font-size: 12px;
     min-height: 0;
     padding: 2px 8px;
@@ -293,7 +293,7 @@
 /* Contraste del texto sobre el fondo de los paneles (WCAG): número
    coloreado; rojo/amarillo/verde fijos a propósito, no del tema. */
 .tg-contrast {
-    border-radius: 4px;
+    border-radius: 5px;
     font-size: 10px;
     font-weight: 700;
     padding: 1px 4px;
