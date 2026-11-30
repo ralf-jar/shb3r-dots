@@ -41,6 +41,7 @@ CSS_FILE = os.path.join(SCRIPT_DIR, "wallpaper_adjust.css")
 TOGGLE_CSS = os.path.join(SCRIPTS_DIR, "toggles", "toggle_common.css")
 DETECT_ICON = os.path.join(SCRIPTS_DIR, "theme", "icons", "detect.svg")
 RENDER_ICON = os.path.join(SCRIPTS_DIR, "theme", "icons", "download.svg")
+FOLDER_ICON = os.path.join(SCRIPT_DIR, "icons", "folder.svg")
 LOCK = "/tmp/wallpaper-adjust.pid"
 RADIUS_FILE = os.path.join(THEMER_DIR, "corner-radius.json")
 STILL_CACHE = os.path.expanduser("~/.cache/flipfrog-wallpaper-fit/stills")
@@ -130,10 +131,17 @@ class WallpaperAdjust:
         self.mask_cache = {}
         self.small = None
 
-        saved = fit.load(self.path)
+        own = fit.load_own(self.path)
+        folder, preset = fit.folder_preset(self.path)
+        # Preset por carpeta: el más cercano que ya exista, si no la del archivo.
+        self.folder = folder or fit.collapse_home(os.path.dirname(self.path))
+        self.from_folder = not own and bool(preset)
+        saved = own or preset
         self.settings = {}
         for m in self.monitors:
             s = saved.get(m["name"])
+            if s and "crop" not in s:  # el preset no guarda recorte
+                s = dict(s, crop=self._default_crop(s.get("mode"), m["name"]))
             if s:
                 self.settings[m["name"]] = _ui_setting(fit.normalized(s))
             else:
@@ -292,6 +300,12 @@ class WallpaperAdjust:
             options, svg_icon_image(DETECT_ICON, size=16), t("fondo", "detectar_paleta"),
             False, lambda _state: None)  # siempre apagado al abrir
         _w.set_tooltip_text(t("fondo", "tip_detectar_paleta"))
+        _w, self.folder_switch, _h = build_switch_row(
+            options, svg_icon_image(FOLDER_ICON, size=16),
+            t("fondo", "toda_carpeta", carpeta=os.path.basename(self.folder)),
+            self.from_folder, lambda _state: None)
+        others = [f for f in fit.own_in_folder(self.folder) if f != fit.collapse_home(self.path)]
+        _w.set_tooltip_text(t("fondo", "tip_toda_carpeta", carpeta=self.folder, n=len(others)))
         self.prerender_switch = None
         if wallpaper.is_video(self.path):
             _w, self.prerender_switch, _h = build_switch_row(
@@ -1069,12 +1083,18 @@ class WallpaperAdjust:
         self.status.set_text(t("fondo", "renderizando" if rendering else "aplicando"))
         # La paleta sale de lo que se ve en el monitor más ancho.
         box = self.settings[self.primary]["crop"] if detect else None
-        threading.Thread(target=self._apply_worker, args=(settings, box), daemon=True).start()
+        folder = self.folder if self.folder_switch.get_active() else None
+        threading.Thread(target=self._apply_worker, args=(settings, box, folder), daemon=True).start()
 
-    def _apply_worker(self, settings, box):
+    def _apply_worker(self, settings, box, folder):
         """Todo lo hace la unidad `wallpaper_fit.py apply` (sigue aunque se
         cierre el popup); aquí solo se espera a que termine."""
-        fit.save(self.path, settings)
+        if folder:
+            replaced = fit.save_folder(folder, settings)
+            fit.save(self.path, {})
+        else:
+            replaced = None
+            fit.save(self.path, settings)
         unit = fit.start_apply(self.path, box)
         deadline = time.time() + 3600
         while time.time() < deadline:
@@ -1083,15 +1103,18 @@ class WallpaperAdjust:
             if not fit.unit_running(unit):
                 break
             time.sleep(0.5)
-        GLib.idle_add(self._applied, fit.apply_result(self.path))
+        GLib.idle_add(self._applied, fit.apply_result(self.path), folder, replaced)
 
-    def _applied(self, message):
+    def _applied(self, message, folder=None, replaced=None):
         """La ventana sigue abierta para seguir ajustando."""
         self.applying = False
         self.apply_spinner.stop()
         self.apply_spinner.hide()
         self.apply_btn.set_sensitive(True)
-        self.status.set_text(message or t("fondo", "aplicado"))
+        text = message or t("fondo", "aplicado")
+        if folder and not message:
+            text = t("fondo", "aplicado_carpeta", carpeta=os.path.basename(folder), n=replaced)
+        self.status.set_text(text)
 
 
 def main():

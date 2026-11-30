@@ -14,9 +14,13 @@ de la imagen desenfocada (solo se guardan con color) y "dim_target":
 "front"/"both" para oscurecer la capa de encima o las dos (sin la clave,
 solo la de atrás) y "round": radio en pixeles físicos de las esquinas
 de la imagen de encima (el redondeo del tema al aplicar; sin la clave,
-esquinas rectas)}; además
-"prerender_video" (switch del popup). Un archivo sin ajustes usa el de siempre (rellenar
-centrado), así que el ajuste también vale cuando lo pone un tema.
+esquinas rectas)}; en "folders" por carpeta (ruta con `~`) y por
+salida, lo mismo sin "crop": el preset de la carpeta, que vale para
+cada archivo de ella (o de sus subcarpetas) sin ajuste propio, con la
+imagen completa (Rellenar: centrado); manda la carpeta más cercana con
+preset. Además "prerender_video" (switch del popup). Un archivo sin
+ajustes usa el de siempre (rellenar centrado), así que el ajuste
+también vale cuando lo pone un tema.
 
 Imágenes y gifs se renderizan con ffmpeg al tamaño físico de cada salida
 (caché en ~/.cache/flipfrog-wallpaper-fit/). Un video lleva el mismo
@@ -85,8 +89,9 @@ def load_all():
         data = {}
     if not isinstance(data, dict):
         data = {}
-    if not isinstance(data.get("files"), dict):
-        data["files"] = {}
+    for key in ("files", "folders"):
+        if not isinstance(data.get(key), dict):
+            data[key] = {}
     return data
 
 
@@ -94,14 +99,68 @@ def _write(data):
     common.atomic_write(FIT_FILE, json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 
 
+def _key(path):
+    return collapse_home(os.path.abspath(os.path.expanduser(path)))
+
+
+def _nearest_folder(key, folders):
+    """Carpeta con preset más cercana a `key` (archivo), o None."""
+    parent = os.path.dirname(key)
+    while parent and parent not in folders:
+        up = os.path.dirname(parent)
+        parent = None if up == parent else up
+    return parent
+
+
+def load_own(path):
+    """Ajuste propio de `path`, sin el de su carpeta ({} = no tiene)."""
+    return load_all()["files"].get(_key(path), {})
+
+
+def folder_preset(path):
+    """(carpeta con `~`, ajustes por salida) del preset que alcanza a
+    `path`, o (None, {})."""
+    folders = load_all()["folders"]
+    folder = _nearest_folder(_key(path), folders)
+    return (folder, folders[folder]) if folder else (None, {})
+
+
 def load(path):
-    """Ajustes por salida de `path` ({} = el de siempre)."""
-    return load_all()["files"].get(collapse_home(os.path.expanduser(path)), {})
+    """Ajustes por salida de `path` ({} = el de siempre): el propio o,
+    sin él, el de su carpeta."""
+    return load_own(path) or folder_preset(path)[1]
+
+
+def _own_in(data, key):
+    folders = data["folders"] | {key: None}
+    return [f for f in data["files"] if f.startswith(key + "/") and _nearest_folder(f, folders) == key]
+
+
+def own_in_folder(folder):
+    """Archivos con ajuste propio a los que llegaría el preset de `folder`."""
+    return _own_in(load_all(), _key(folder))
+
+
+def save_folder(folder, settings):
+    """Preset de `folder` (sin recorte; {} lo quita). Los archivos a los
+    que llega dejan su ajuste propio. Devuelve cuántos lo perdieron."""
+    data = load_all()
+    key = _key(folder)
+    gone = _own_in(data, key)
+    for f in gone:
+        del data["files"][f]
+    if settings:
+        data["folders"][key] = {out: {k: v for k, v in s.items() if k != "crop"}
+                                for out, s in settings.items()}
+    else:
+        data["folders"].pop(key, None)
+    _write(data)
+    return len(gone)
 
 
 def save(path, settings):
     data = load_all()
-    key = collapse_home(os.path.expanduser(path))
+    key = _key(path)
     if settings:
         data["files"][key] = settings
     else:
