@@ -176,6 +176,51 @@ def save_as_theme(name, base_lines, colors, wallpaper, with_preset):
     return fname
 
 
+def _luminance(rgb):
+    def ch(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (ch(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _over(top, bottom):
+    """`top` (con su alpha) compuesto sobre `bottom` (rgb opaco)."""
+    a = max(0.0, min(1.0, top["a"]))
+    return tuple(top[k] * a + bottom[i] * (1 - a) for i, k in enumerate("rgb"))
+
+
+def contrast_ratio(fg, bg, backdrop=(0, 0, 0)):
+    """Contraste WCAG de `fg` sobre `bg`, con `bg` (translúcido en casi
+    todos los temas) compuesto sobre `backdrop`: el color medio del fondo
+    de pantalla, aproximación de lo que hay detrás del blur."""
+    under = _over(bg, backdrop)
+    l1, l2 = _luminance(_over(fg, under)), _luminance(under)
+    hi, lo = max(l1, l2), min(l1, l2)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _rewrite_header(fname, wallpaper=None, preset=None):
+    """Cambia solo la línea wallpaper y/o la preset de themes/<fname>; los
+    colores del archivo quedan como estaban."""
+    path = os.path.join(THEMES_DIR, fname)
+    with open(path) as f:
+        lines = f.read().splitlines()
+    wall = wallpaper if wallpaper is not None else theme_wallpaper(lines)
+    line = preset if preset is not None else _preset_line_of(lines)
+    _atomic(path, "\n".join(_with_header(lines, wall, line)) + "\n")
+
+
+def set_wallpaper(fname, wallpaper):
+    _rewrite_header(fname, wallpaper=wallpaper)
+
+
+def set_preset(fname, with_preset):
+    """True: la configuración actual de la barra y Personalización;
+    False: sin configuración."""
+    _rewrite_header(fname, preset=theme_preset.preset_line(theme_preset.dump() if with_preset else None))
+
+
 def write_colors_css(colors):
     """Solo los colores del tema aplicado + reload.sh (sin volver a poner
     el fondo ni la configuración, a diferencia de apply-theme.sh)."""

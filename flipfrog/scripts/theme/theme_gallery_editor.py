@@ -5,17 +5,28 @@ editor de los 8 colores del tema seleccionado. Único editor de temas
 
 Los cambios viven en memoria por tema (`edits`) hasta Guardar; Aplicar
 con cambios aplica una copia temporal (theme_colors.write_unsaved), así
-que se puede probar sin tocar el .theme. La galería es una ventana
-normal: los diálogos (color, preset) no necesitan el hide/show de
-layer-shell."""
+que se puede probar sin tocar el .theme. Ctrl+Z / Ctrl+Shift+Z deshacen y
+rehacen (historial por tema); mantener Tab muestra los colores guardados
+(antes/después). Cambiar el fondo o la configuración del tema se escribe
+al momento en el .theme (no son parte de los cambios sin guardar).
+
+La vista previa usa la proporción del monitor más ancho y el ajuste del
+fondo guardado para él (wallpaper_fit), como se ve de verdad; se repinta
+sola si cambia themer/wallpaper-fit.json (p. ej. desde "Ajustar fondo").
+
+La galería es una ventana normal: los diálogos (color, preset, archivo)
+no necesitan el hide/show de layer-shell."""
 
 import copy
 import os
+import subprocess
 import threading
+import time
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib, Pango, PangoCairo
 
 from waybar_lib import svg_icon_image, _icon_text_button
 from i18n import t
@@ -24,14 +35,22 @@ import theme_colors as tc
 import theme_mockup
 import theme_preset
 import palette_detect
+import wallpaper_fit as fit
 
 PANEL_W = 460
-MOCK_RATIO = 0.62
-PREVIEW_MAX = 1000
+PREVIEW_MAX = 1000   # lado largo del pixbuf del fondo (vista previa + cuentagotas)
 FADE_MS = 220        # fundido de la vista previa al llegar el fondo
-FADE_STEP_MS = 16   # lado largo del pixbuf del fondo (vista previa + cuentagotas)
+FADE_STEP_MS = 16
+UNDO_MAX = 100
+UNDO_MERGE_S = 0.6   # mover el mismo slider seguido = un solo paso de deshacer
+# Contraste (WCAG) de los textos sobre el fondo de los paneles.
+CONTRAST_OK = 4.5
+CONTRAST_LOW = 3.0
+CONTRAST_ROWS = ("myforeground", "myforegroundhover", "myforegroundhover2")
 DETECT_ICON = os.path.join(tm.ICONS_DIR, "detect.svg")
 SAVE_ICON = os.path.join(tm.ICONS_DIR, "save-theme.svg")
+ADJUST_SCRIPT = os.path.join(os.path.dirname(tm.SCRIPT_DIR), "wallpaper", "wallpaper_adjust.py")
+MEDIA_EXTS = ("jpg", "jpeg", "png", "webp", "gif", "bmp", *tm.VIDEO_EXTS)
 
 SECTIONS = [
     (t("temas", "seccion_fondos"), ["mybackground", "mybackgroundhover"]),
@@ -51,14 +70,21 @@ def _still(fname, path):
 
 
 class ThemeEditorPanel:
-    def __init__(self, window, on_colors_changed, on_theme_saved, on_applied):
+    def __init__(self, window, on_colors_changed, on_theme_saved, on_applied, on_wallpaper_changed):
         """on_colors_changed(fname): repintar la tira de la tarjeta.
         on_theme_saved(fname_nuevo): tema nuevo en disco ("Guardar como").
-        on_applied(fname): marcar la tarjeta aplicada."""
+        on_applied(fname): marcar la tarjeta aplicada.
+        on_wallpaper_changed(fname): rehacer la miniatura de la tarjeta."""
         self.window = window
         self.on_colors_changed = on_colors_changed
         self.on_theme_saved = on_theme_saved
         self.on_applied = on_applied
+        self.on_wallpaper_changed = on_wallpaper_changed
+        self.history = {}   # fname -> ([deshacer], [rehacer]) de colores
+        self._last_record = (None, 0.0)
+        self.peek = False   # Tab: colores guardados
+        self.fits = {}      # fname -> ajuste del fondo para self.mon (o None)
+        self.backdrops = {} # fname -> color medio del fondo (contraste)
         self.base = {}      # fname -> (líneas, colores) del archivo
         self.edits = {}     # fname -> colores con cambios sin guardar
         self.previews = {}  # fname -> (pixbuf, desenfocado) o None
@@ -73,6 +99,11 @@ class ThemeEditorPanel:
         self._fade_id = None
         self.radius = tm.current_radius()
         self.family = theme_preset.current_font_family()
+        mons = fit.monitors()
+        self.mon = (max(mons, key=lambda m: m["width"] / m["height"]) if mons
+                    else {"name": None, "width": 2560, "height": 1080})
+        self._fit_monitor = Gio.File.new_for_path(fit.FIT_FILE).monitor_file(Gio.FileMonitorFlags.NONE, None)
+        self._fit_monitor.connect("changed", self._on_fit_file_changed)
 
         outer = Gtk.ScrolledWindow()
         outer.set_name("tg-panel-scroller")
@@ -103,15 +134,27 @@ class ThemeEditorPanel:
         self.mock = Gtk.DrawingArea()
         self.mock.set_name("tg-mockup")
         self.mock_w = PANEL_W - 28  # padding de #tg-panel
-        self.mock.set_size_request(self.mock_w, int(self.mock_w * MOCK_RATIO))
+        self.mock.set_size_request(self.mock_w, round(self.mock_w * self.mon["height"] / self.mon["width"]))
         self.mock.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.POINTER_MOTION_MASK
                              | Gdk.EventMask.LEAVE_NOTIFY_MASK)
         self.mock.connect("draw", self._draw_mock)
         self.mock.connect("button-press-event", self._on_mock_click)
         self.mock.connect("motion-notify-event", self._on_mock_motion)
         self.mock.connect("leave-notify-event", self._on_mock_leave)
-        self.mock.set_tooltip_text(t("temas", "tip_ge_vista"))
+        self.mock.set_tooltip_text(t("temas", "tip_ge_vista_atajos"))
         box.pack_start(self.mock, False, False, 0)
+
+        theme_row = Gtk.Box(spacing=4)
+        theme_row.set_name("tg-panel-theme")
+        self.wall_btn = self._chip(t("temas", "ge_cambiar_fondo"), t("temas", "tip_ge_cambiar_fondo"),
+                                   self._on_change_wallpaper)
+        theme_row.pack_start(self.wall_btn, False, False, 0)
+        self.adjust_btn = self._chip(t("temas", "ge_ajustar_fondo"), t("temas", "tip_ge_ajustar_fondo"),
+                                     self._on_adjust_wallpaper)
+        theme_row.pack_start(self.adjust_btn, False, False, 0)
+        self.preset_btn = self._chip("", t("temas", "tip_ge_config"), self._on_preset_menu)
+        theme_row.pack_end(self.preset_btn, False, False, 0)
+        box.pack_start(theme_row, False, False, 0)
 
         tools = Gtk.Box(spacing=6)
         tools.set_name("tg-panel-tools")
@@ -127,6 +170,7 @@ class ThemeEditorPanel:
         box.pack_start(tools, False, False, 0)
 
         self.swatches, self.scales, self.values, self.pickers = {}, {}, {}, {}
+        self.contrast = {}
         for title, names in SECTIONS:
             label = Gtk.Label(label=title)
             label.get_style_context().add_class("tg-section")
@@ -169,6 +213,14 @@ class ThemeEditorPanel:
         self.status.set_max_width_chars(40)
         box.pack_start(self.status, False, False, 0)
 
+    @staticmethod
+    def _chip(label, tooltip, callback):
+        btn = Gtk.Button(label=label)
+        btn.get_style_context().add_class("tg-chip")
+        btn.set_tooltip_text(tooltip)
+        btn.connect("clicked", callback)
+        return btn
+
     # ---- datos -------------------------------------------------------------
 
     def colors_of(self, fname):
@@ -183,8 +235,25 @@ class ThemeEditorPanel:
         return self.base[fname]
 
     def forget(self, fname):
-        for d in (self.base, self.edits, self.previews):
+        for d in (self.base, self.edits, self.previews, self.history, self.fits, self.backdrops):
             d.pop(fname, None)
+
+    def _wallpaper(self, fname):
+        lines, _colors = self._base(fname)
+        return tc.theme_wallpaper(lines) if lines else None
+
+    def _fit_for(self, fname):
+        """Ajuste del fondo del tema para el monitor de la vista previa."""
+        if fname not in self.fits:
+            path = self._wallpaper(fname)
+            setting = fit.load(path).get(self.mon["name"]) if path else None
+            self.fits[fname] = fit.normalized(setting) if setting else None
+        return self.fits[fname]
+
+    def _on_fit_file_changed(self, _monitor, _file, _other, event):
+        if event == Gio.FileMonitorEvent.CHANGES_DONE_HINT or event == Gio.FileMonitorEvent.CREATED:
+            self.fits.clear()
+            self.mock.queue_draw()
 
     def dirty(self, fname=None):
         return (fname or self.fname) in self.edits
@@ -211,6 +280,11 @@ class ThemeEditorPanel:
         for w in (self.detect_btn, self.apply_btn, self.name_entry):
             w.set_sensitive(complete)
         self.status.set_text("" if complete else t("temas", "ge_sin_colores"))
+        for w in (self.wall_btn, self.adjust_btn, self.preset_btn):
+            w.set_sensitive(bool(lines))
+        self.adjust_btn.set_sensitive(bool(self._wallpaper(fname)))
+        self._sync_preset_chip()
+        self._sync_contrast()
         self._sync_state(recheck=True)
         self._pixels = None
         if fname not in self.previews:
@@ -226,16 +300,19 @@ class ThemeEditorPanel:
         if still:
             try:
                 pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(still, PREVIEW_MAX, PREVIEW_MAX, True)
-                result = (pb, theme_mockup.blurred(pb))
+                mean = pb.scale_simple(1, 1, GdkPixbuf.InterpType.TILES).get_pixels()[:3]
+                result = (pb, theme_mockup.blurred(pb), tuple(mean))
             except GLib.Error:
                 pass
         GLib.idle_add(self._preview_loaded, fname, result)
 
     def _preview_loaded(self, fname, result):
-        self.previews[fname] = result
+        self.previews[fname] = result[:2] if result else None
+        self.backdrops[fname] = result[2] if result else (0, 0, 0)
         self.loading.discard(fname)
         if fname == self.fname:
             self._pixels = None
+            self._sync_contrast()
             self._start_fade()
         return False
 
@@ -278,8 +355,77 @@ class ThemeEditorPanel:
         else:
             self.edits[self.fname] = self.work
         self._sync_state()
+        self._sync_contrast()
         self.mock.queue_draw()
         self.on_colors_changed(self.fname)
+
+    # ---- deshacer / rehacer ------------------------------------------------
+
+    def _record(self, key=None):
+        """Antes de cambiar self.work. `key` agrupa cambios seguidos del
+        mismo control (arrastrar un slider = un paso)."""
+        now = time.monotonic()
+        last_key, last_t = self._last_record
+        self._last_record = (key, now)
+        if key is not None and key == last_key and now - last_t < UNDO_MERGE_S:
+            return
+        undo, redo = self.history.setdefault(self.fname, ([], []))
+        undo.append(copy.deepcopy(self.work))
+        del undo[:-UNDO_MAX]
+        redo.clear()
+
+    def _restore(self, take, give):
+        if not self.fname or self.fname not in self.history:
+            return False
+        stacks = self.history[self.fname]
+        if not stacks[take]:
+            return False
+        stacks[give].append(copy.deepcopy(self.work))
+        self.work = stacks[take].pop()
+        self._last_record = (None, 0.0)
+        self._load_work_ui()
+        self._changed()
+        return True
+
+    def undo(self):
+        return self._restore(0, 1)
+
+    def redo(self):
+        return self._restore(1, 0)
+
+    def _load_work_ui(self):
+        self._syncing = True
+        for name, value in self.work.items():
+            self.scales[name].set_value(value["a"])
+            self.values[name].set_text(f"{value['a']:.2f}")
+            self._paint_swatch(name, value)
+        self._syncing = False
+
+    def set_peek(self, on):
+        """Mientras se mantiene Tab: la vista previa con los colores guardados."""
+        if on != self.peek:
+            self.peek = on
+            self.mock.queue_draw()
+
+    # ---- contraste ---------------------------------------------------------
+
+    def _sync_contrast(self):
+        bg = self.work.get("mybackground")
+        backdrop = self.backdrops.get(self.fname, (0, 0, 0))
+        for name in CONTRAST_ROWS:
+            label = self.contrast[name]
+            value = self.work.get(name)
+            ctx = label.get_style_context()
+            for cls in ("ok", "mid", "low"):
+                ctx.remove_class(cls)
+            if not value or not bg:
+                label.set_text("")
+                continue
+            ratio = tc.contrast_ratio(value, bg, backdrop)
+            level = "ok" if ratio >= CONTRAST_OK else "mid" if ratio >= CONTRAST_LOW else "low"
+            ctx.add_class(level)
+            label.set_text(f"{ratio:.1f}")
+            label.set_tooltip_text(t("temas", "tip_ge_contraste_" + level, ratio=f"{ratio:.1f}"))
 
     # ---- filas de color ----------------------------------------------------
 
@@ -298,6 +444,13 @@ class ThemeEditorPanel:
         label.set_ellipsize(Pango.EllipsizeMode.END)
         label.set_max_width_chars(18)
         row.pack_start(label, True, True, 0)
+        if name in CONTRAST_ROWS:
+            chip = Gtk.Label()
+            chip.get_style_context().add_class("tg-contrast")
+            chip.set_width_chars(4)
+            chip.set_valign(Gtk.Align.CENTER)
+            row.pack_start(chip, False, False, 0)
+            self.contrast[name] = chip
         picker = Gtk.ToggleButton()
         picker.add(svg_icon_image(DETECT_ICON, size=14))
         picker.get_style_context().add_class("tg-picker")
@@ -335,6 +488,8 @@ class ThemeEditorPanel:
         value = self.work.get(name)
         if value is None:
             return
+        if not self._syncing:
+            self._record(("a", name))
         value["a"] = round(scale.get_value(), 2)
         self.values[name].set_text(f"{value['a']:.2f}")
         self._paint_swatch(name, value)
@@ -355,12 +510,14 @@ class ThemeEditorPanel:
         GLib.set_prgname(prgname)
         if dialog.run() == Gtk.ResponseType.OK:
             rgba = dialog.get_rgba()
+            self._record()
             value["r"], value["g"], value["b"] = rgba.red * 255, rgba.green * 255, rgba.blue * 255
             self._paint_swatch(name, value)
             self._changed()
         dialog.destroy()
 
     def _set_all(self, colors):
+        self._record()
         for name, value in colors.items():
             if name not in self.work:
                 continue
@@ -373,9 +530,12 @@ class ThemeEditorPanel:
         self._changed()
 
     def _on_discard(self, _btn):
+        """Se puede deshacer (vuelve a los cambios descartados)."""
+        self._record()
         self.edits.pop(self.fname, None)
-        self.select(self.fname)
-        self.on_colors_changed(self.fname)
+        self.work = copy.deepcopy(self._base(self.fname)[1])
+        self._load_work_ui()
+        self._changed()
 
     # ---- vista previa + cuentagotas ----------------------------------------
 
@@ -390,13 +550,32 @@ class ThemeEditorPanel:
             return
         preview = self.previews.get(self.fname)
         pb, blur = preview if preview else (None, None)
+        colors = self._base(self.fname)[1] if self.peek else self.work
         if self._fade < 1.0:
             cr.push_group()
-        theme_mockup.draw(cr, w, h, self.work, pb, self.radius, self.family,
-                          wallpaper_only=bool(self.picking), blur=blur)
+        # Con el cuentagotas, el fondo completo sin ajuste (así _sample
+        # sabe qué pixel hay bajo el cursor).
+        setting = None if self.picking else self._fit_for(self.fname)
+        theme_mockup.draw(cr, w, h, colors, pb, self.radius, self.family,
+                          wallpaper_only=bool(self.picking), blur=blur,
+                          fit=setting, mon_w=self.mon["width"])
         if self._fade < 1.0:
             cr.pop_group_to_source()
             cr.paint_with_alpha(self._fade)
+        if self.peek and self.dirty():
+            self._draw_peek_label(cr, w)
+
+    def _draw_peek_label(self, cr, w):
+        layout = self.mock.create_pango_layout(t("temas", "ge_guardado_vista"))
+        _ink, logical = layout.get_pixel_extents()
+        pad = 6
+        x, y = w - logical.width - 2 * pad - 8, 8
+        theme_mockup.rounded(cr, x, y, logical.width + 2 * pad, logical.height + 4, 4)
+        cr.set_source_rgba(0, 0, 0, 0.7)
+        cr.fill()
+        cr.set_source_rgb(1, 1, 1)
+        cr.move_to(x + pad, y + 2)
+        PangoCairo.show_layout(cr, layout)
 
     def _sample(self, x, y):
         preview = self.previews.get(self.fname)
@@ -464,6 +643,7 @@ class ThemeEditorPanel:
         rgb = self._sample(event.x, event.y)
         if rgb:
             name = self.picking
+            self._record()
             self.work[name].update(r=rgb[0], g=rgb[1], b=rgb[2])
             self._stop_picking()
             self._changed()
@@ -495,6 +675,95 @@ class ThemeEditorPanel:
                 self.status.set_text(t("temas", "status_colores_detectados"))
             return False
         threading.Thread(target=work, daemon=True).start()
+
+    # ---- fondo y configuración del tema ------------------------------------
+
+    def _refresh_file(self, fname):
+        """Releer el .theme sin perder los cambios sin guardar."""
+        self.base.pop(fname, None)
+        if fname == self.fname:
+            self._sync_preset_chip()
+
+    def _sync_preset_chip(self):
+        has = self._has_preset(self.fname) if self.fname else False
+        self.preset_btn.set_label(t("temas", "ge_config_si" if has else "ge_config_no"))
+        ctx = self.preset_btn.get_style_context()
+        (ctx.add_class if has else ctx.remove_class)("active")
+
+    def _has_preset(self, fname):
+        lines, _colors = self._base(fname)
+        none = theme_preset.preset_line(None)
+        return any(l.startswith(theme_preset.PREFIX) and l.strip() != none for l in (lines or [])[:2])
+
+    def _on_preset_menu(self, btn):
+        menu = Gtk.Menu()
+        if self._has_preset(self.fname):
+            items = ((t("temas", "ge_config_actualizar"), True), (t("temas", "ge_config_quitar"), False))
+        else:
+            items = ((t("temas", "ge_config_guardar"), True),)
+        for label, value in items:
+            item = Gtk.MenuItem(label=label)
+            item.connect("activate", self._on_set_preset, value)
+            menu.append(item)
+        menu.show_all()
+        menu.attach_to_widget(btn, None)
+        menu.popup_at_widget(btn, Gdk.Gravity.SOUTH_EAST, Gdk.Gravity.NORTH_EAST, None)
+
+    def _on_set_preset(self, _item, value):
+        fname = self.fname
+        try:
+            tc.set_preset(fname, value)
+        except OSError as e:
+            print(e)
+            self.status.set_text(t("temas", "status_sobrescribir_error"))
+            return
+        self._refresh_file(fname)
+        self.status.set_text(t("temas", "ge_config_hecho" if value else "ge_config_quitada"))
+
+    def _on_change_wallpaper(self, _btn):
+        fname = self.fname
+        current = self._wallpaper(fname)
+        dialog = Gtk.FileChooserDialog(title=t("temas", "ge_cambiar_fondo"), transient_for=self.window,
+                                       action=Gtk.FileChooserAction.OPEN)
+        dialog.add_buttons(t("temas", "cancelar"), Gtk.ResponseType.CANCEL,
+                           t("temas", "aceptar"), Gtk.ResponseType.OK)
+        media = Gtk.FileFilter()
+        media.set_name(t("temas", "ge_filtro_fondos"))
+        for ext in MEDIA_EXTS:
+            media.add_pattern(f"*.{ext}")
+            media.add_pattern(f"*.{ext.upper()}")
+        dialog.add_filter(media)
+        if current and os.path.isdir(os.path.dirname(current)):
+            dialog.set_current_folder(os.path.dirname(current))
+        prgname = GLib.get_prgname()
+        GLib.set_prgname("theme-wallpaper-dialog")
+        dialog.show_all()
+        GLib.set_prgname(prgname)
+        path = dialog.get_filename() if dialog.run() == Gtk.ResponseType.OK else None
+        dialog.destroy()
+        if not path or path == current:
+            return
+        try:
+            tc.set_wallpaper(fname, path)
+        except OSError as e:
+            print(e)
+            self.status.set_text(t("temas", "status_sobrescribir_error"))
+            return
+        if fname == (tm.active_theme_name() or ""):
+            subprocess.Popen(["python3", os.path.join(tc.THEMER_DIR, "wallpaper.py"), "set", path],
+                             start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for d in (self.previews, self.fits, self.backdrops):
+            d.pop(fname, None)
+        self._refresh_file(fname)
+        self.on_wallpaper_changed(fname)
+        self.select(fname)
+        self.status.set_text(t("temas", "ge_fondo_cambiado"))
+
+    def _on_adjust_wallpaper(self, _btn):
+        path = self._wallpaper(self.fname)
+        if path and os.path.isfile(path):
+            subprocess.Popen(["python3", ADJUST_SCRIPT, path], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def apply(self):
         """El tema seleccionado; con cambios, una copia temporal con ellos."""
@@ -528,10 +797,7 @@ class ThemeEditorPanel:
         if not self.dirty():
             return
         fname, name = self.fname, self.fname[: -len(".theme")]
-        lines, _colors = self._base(fname)
-        none = theme_preset.preset_line(None)
-        has_preset = any(l.startswith(theme_preset.PREFIX) and l.strip() != none for l in lines[:2])
-        if has_preset:
+        if self._has_preset(fname):
             buttons = [(t("temas", "ge_preset_conservar"), 0), (t("temas", "ge_preset_actual"), 1),
                        (t("temas", "ge_preset_quitar"), 2)]
         else:
@@ -548,6 +814,7 @@ class ThemeEditorPanel:
             self.status.set_text(t("temas", "status_sobrescribir_error"))
             return
         self.edits.pop(fname, None)
+        self.history.pop(fname, None)
         self.base.pop(fname, None)
         if is_active:
             # Wallpaper posiblemente nuevo: miniatura de video a regenerar.

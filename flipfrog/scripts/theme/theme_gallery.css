@@ -65,6 +65,22 @@
     opacity: 1;
 }
 
+#tg-search {
+    background-color: alpha(@myforeground, 0.08);
+    color: @myforeground;
+    border: none;
+    box-shadow: none;
+    border-radius: 4px;
+    font-size: 12px;
+    min-height: 0;
+    padding: 2px 8px;
+    margin: 0 4px;
+}
+
+#tg-search image {
+    color: alpha(@myforeground, 0.6);
+}
+
 #tg-count {
     color: @myforeground;
     font-size: 12px;
@@ -202,6 +218,18 @@
     background-color: alpha(#000000, 0.75);
 }
 
+/* Badges solo al pasar el mouse por la tarjeta (clase "show",
+   theme_gallery.py::_on_card_hover); la estrella de un favorito, siempre. */
+.tg-badge {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+}
+
+.tg-badge.show,
+.tg-fav.active {
+    opacity: 1;
+}
+
 .tg-fav label {
     color: alpha(#ffffff, 0.6);
     font-size: 20px;
@@ -251,6 +279,39 @@
 .tg-state.dirty {
     background-color: @myforegroundhover;
     color: @mybackground;
+}
+
+#tg-panel-theme {
+    margin-top: 8px;
+}
+
+.tg-chip.active {
+    background-color: alpha(@myforegroundhover, 0.2);
+    color: @myforegroundhover;
+}
+
+/* Contraste del texto sobre el fondo de los paneles (WCAG): número
+   coloreado; rojo/amarillo/verde fijos a propósito, no del tema. */
+.tg-contrast {
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 4px;
+}
+
+.tg-contrast.ok {
+    color: #7bd88f;
+    background-color: alpha(#7bd88f, 0.12);
+}
+
+.tg-contrast.mid {
+    color: #f5c542;
+    background-color: alpha(#f5c542, 0.12);
+}
+
+.tg-contrast.low {
+    color: #ff6b6b;
+    background-color: alpha(#ff6b6b, 0.14);
 }
 
 #tg-panel-tools {
