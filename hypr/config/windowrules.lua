@@ -141,6 +141,9 @@ hl.window_rule({
     decorate = false,
     no_shadow = true,
     border_size = 0,
+    -- Sin la animación de ventana (slide con resorte, ~1 s): se sumaba al
+    -- deslizamiento del workspace y la ventana tapaba al que salía.
+    no_anim = true,
 })
 
 -- flipfrog/scripts/windows/window_collage.py (SUPER+CTRL+TAB) -- mismo
@@ -153,6 +156,7 @@ hl.window_rule({
     decorate = false,
     no_shadow = true,
     border_size = 0,
+    no_anim = true,
 })
 
 -- Ignore maximize requests from all apps. You'll probably like this.
