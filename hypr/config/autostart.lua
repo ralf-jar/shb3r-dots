@@ -61,7 +61,7 @@ hl.on("hyprland.start", function ()
     -- system/start_background (no tiene opción de línea de comandos;
     -- --setSettings lo guarda y sigue abriendo la app).
     -- name: Vesktop (Discord)
-    hl.exec_cmd("sleep 2 && vesktop --enable-features=UseOzonePlatform --ozone-platform=wayland --start-minimized")
+    hl.exec_cmd("nm-online -q -t 30; vesktop --enable-features=UseOzonePlatform --ozone-platform=wayland --start-minimized")
     -- name: Steam
     hl.exec_cmd("steam -silent")
     -- name: ZapZap (WhatsApp)
