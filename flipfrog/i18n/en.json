@@ -937,6 +937,7 @@
   {"modulo": "fondo", "codigo": "error_recargar", "texto": "Colors were saved, but reloading the theme failed"},
   {"modulo": "fondo", "codigo": "video_listo", "texto": "Done: {nombre} is now rendered with its adjustment and uses the same CPU as a regular video"},
   {"modulo": "fondo", "codigo": "video_error", "texto": "Couldn't render {nombre}; the adjustment keeps being applied live"},
+  {"modulo": "fondo", "codigo": "render_error", "texto": "Couldn't adjust {nombre}: set without adjustment"},
   {"modulo": "fondo", "codigo": "prerender", "texto": "Render the video"},
   {"modulo": "fondo", "codigo": "tip_prerender", "texto": "ffmpeg makes, once and in the background, a copy of the video already adjusted for each monitor. Meanwhile the adjustment is applied live; when done the wallpaper switches to the copy. Uses the GPU (NVENC) on NVIDIA"},
   {"modulo": "fondo", "codigo": "tamano_capa", "texto": "Image size"},
