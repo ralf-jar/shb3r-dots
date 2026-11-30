@@ -63,7 +63,7 @@
 /* Espacio alrededor de la rejilla -- theme_gallery.py lo lee para
    calcular el tamaño de tarjeta. */
 #tg-area {
-    margin: 100px 0;
+    margin: 40px 0;
 }
 
 .tg-divider {
@@ -131,7 +131,12 @@
     border-color: alpha(@myforegroundhover, 0.6);
 }
 
+/* Aplicado: borde tenue; seleccionado (el del panel): borde de acento. */
 .tg-card.active {
+    border-color: alpha(@myforeground, 0.45);
+}
+
+.tg-card.selected {
     border-color: @myforegroundhover;
 }
 
@@ -140,20 +145,13 @@
     border-radius: 5px;
 }
 
-.tg-name,
-.tg-tag {
+.tg-name {
     background-color: alpha(@mybackground, 0.75);
     color: @myforeground;
     border-radius: 5px;
     font-size: 11px;
     font-weight: 700;
     padding: 2px 8px;
-}
-
-.tg-tag {
-    color: @myforegroundhover;
-    font-size: 10px;
-    letter-spacing: 1px;
 }
 
 /* Badges eliminar/favorito -- encima de la tarjeta, cápsula oscura
@@ -184,6 +182,188 @@
 .tg-fav.active label,
 .tg-fav:hover label {
     color: #f5c542;
+}
+
+/* ---- panel lateral (theme_gallery_editor.py) ---- */
+#tg-panel-scroller {
+    margin-left: 18px;
+}
+
+#tg-panel-scroller scrollbar {
+    opacity: 0;
+}
+
+#tg-panel {
+    background-color: alpha(@mybackground, 0.92);
+    border-radius: 4px;
+    padding: 12px 14px;
+}
+
+#tg-panel-head {
+    margin-bottom: 10px;
+}
+
+#tg-panel-title {
+    color: @myforegroundhover;
+    font-size: 15px;
+    font-weight: 900;
+}
+
+.tg-state {
+    background-color: alpha(@myforeground, 0.1);
+    color: @myforeground;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+}
+
+.tg-state.dirty {
+    background-color: @myforegroundhover;
+    color: @mybackground;
+}
+
+#tg-panel-tools {
+    margin: 8px 0 2px 0;
+}
+
+.tg-section {
+    color: @myforeground;
+    font-size: 11px;
+    font-weight: 900;
+    opacity: 0.6;
+    margin: 6px 0 1px 0;
+}
+
+.tg-color-row {
+    margin: 1px 0;
+}
+
+.tg-color-name {
+    color: @myforeground;
+    font-size: 12px;
+}
+
+.tg-alpha {
+    color: @myforeground;
+    font-size: 11px;
+    opacity: 0.7;
+}
+
+.tg-swatch {
+    background-image: none;
+    border: 1px solid alpha(@myforeground, 0.25);
+    border-radius: 4px;
+    box-shadow: none;
+    min-width: 34px;
+    min-height: 20px;
+    padding: 0;
+}
+
+.tg-picker {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 4px;
+    box-shadow: none;
+    min-width: 0;
+    min-height: 0;
+    padding: 3px;
+}
+
+.tg-picker:hover {
+    background-color: alpha(@myforeground, 0.08);
+}
+
+.tg-picker:checked {
+    background-color: @myforegroundhover;
+}
+
+#tg-panel scale trough {
+    background-color: alpha(@myforeground, 0.15);
+    border: none;
+    border-radius: 4px;
+    min-height: 4px;
+}
+
+#tg-panel scale highlight {
+    background-color: @myforegroundhover;
+    border: none;
+    border-radius: 4px;
+}
+
+#tg-panel scale slider {
+    background-color: @myforeground;
+    background-image: none;
+    border: none;
+    border-radius: 50%;
+    box-shadow: none;
+    min-width: 12px;
+    min-height: 12px;
+    margin: -5px;
+}
+
+#tg-panel-actions {
+    margin-top: 12px;
+}
+
+.tg-primary,
+.tg-secondary {
+    background-image: none;
+    border: none;
+    border-radius: 4px;
+    box-shadow: none;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 12px;
+    min-height: 0;
+}
+
+.tg-primary {
+    background-color: @myforegroundhover;
+    color: @mybackground;
+}
+
+.tg-primary:hover {
+    background-color: @myforegroundhover2;
+}
+
+.tg-secondary {
+    background-color: alpha(@myforeground, 0.1);
+    color: @myforeground;
+}
+
+.tg-secondary:hover {
+    background-color: alpha(@myforeground, 0.18);
+}
+
+.tg-primary:disabled,
+.tg-secondary:disabled,
+.tg-chip:disabled,
+.tg-tool-btn:disabled {
+    opacity: 0.3;
+}
+
+#tg-panel-saveas {
+    margin-top: 8px;
+}
+
+#tg-name-entry {
+    background-color: alpha(@myforeground, 0.08);
+    color: @myforeground;
+    border: none;
+    box-shadow: none;
+    border-radius: 4px;
+    font-size: 12px;
+    min-height: 0;
+    padding: 4px 8px;
+}
+
+#tg-status {
+    color: @myforeground;
+    font-size: 11px;
+    opacity: 0.7;
+    margin-top: 8px;
 }
 
 button:focus {

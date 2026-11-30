@@ -9,7 +9,11 @@ GRID_COLUMNS visibles), las columnas impares (2a, 4a...) bajadas media
 tarjeta -- mismo acomodo "panal" que la referencia del usuario, con
 rectángulos. Márgenes y gaps viven en theme_gallery.css; el script solo
 los lee para calcular el tamaño de tarjeta. Reusa del selector del dashboard solo funciones (miniaturas,
-favoritos, apply_theme), sin tocar su UI."""
+favoritos, apply_theme), sin tocar su UI.
+
+Clic en una tarjeta = seleccionarla: el panel de la derecha
+(theme_gallery_editor.py) muestra la vista previa y edita sus colores.
+Doble clic, Enter o "Aplicar" = aplicarlo. Flechas = moverse."""
 
 import os
 import signal
@@ -27,10 +31,13 @@ GLib.set_prgname("flipfrog-theme-gallery")  # = APP_ID (app_id de Wayland)
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 sys.path.insert(0, os.path.dirname(SCRIPT_DIR))
-from waybar_lib import kill_existing, kill_group, load_module_css, svg_icon_image, _icon_text_button
+from waybar_lib import kill_existing, kill_group, load_module_css, svg_icon_image
 import common
 from i18n import t
 import theme_module as tm
+import theme_mockup
+import theme_colors
+from theme_gallery_editor import ThemeEditorPanel
 
 CSS_FILE = os.path.join(SCRIPT_DIR, "theme_gallery.css")
 TOGGLE_CSS = os.path.join(os.path.dirname(SCRIPT_DIR), "toggles", "toggle_common.css")
@@ -44,12 +51,14 @@ APP_ICON = "preferences-desktop-color"
 # repo (~/.local), así que se regenera acá si falta o cambió.
 DESKTOP_FILE = os.path.expanduser(f"~/.local/share/applications/{APP_ID}.desktop")
 WORKSPACE = "name:🎨"
-GRID_COLUMNS = 7
+GRID_COLUMNS = 5
 GRID_ROWS = 4
 CARD_RATIO = 0.62
 THUMB_WORKERS = 4
 REBUILD_DELAY_MS = 150
 FAV_BADGE_W = 22
+STRIP_DOT = 9      # tira de colores de cada tarjeta
+STRIP_GAP = 4
 
 FILTERS = [
     ("all", t("temas", "galeria_todos")),
@@ -128,6 +137,7 @@ class ThemeGallery:
         self.favorites = tm.load_favorites()
         self.kinds = {f: _theme_kind(f) for f in self.themes}
         self.active = tm.active_theme_name()
+        self.selected = self.active if self.active in self.themes else (self.themes[0] if self.themes else None)
         self.filter = "all"
         self.cards = {}
         self.card_w = self.card_h = 0
@@ -156,7 +166,15 @@ class ThemeGallery:
         area.set_name("tg-area")
         self.area = area
         area.connect("size-allocate", self._on_allocate)
-        area.pack_start(scroller, True, False, 0)
+        # Rejilla y panel juntos, centrados como grupo (el panel no se
+        # queda pegado a la orilla de la ventana).
+        self.panel = ThemeEditorPanel(self.window, self._on_panel_colors, self._on_theme_saved,
+                                      self._on_panel_applied)
+        group = Gtk.Box(spacing=0)
+        group.set_halign(Gtk.Align.CENTER)
+        group.pack_start(scroller, False, False, 0)
+        group.pack_start(self.panel.widget, False, False, 0)
+        area.pack_start(group, True, False, 0)
         root.pack_start(area, True, True, 0)
         self.window.add(root)
 
@@ -165,6 +183,8 @@ class ThemeGallery:
         GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self._on_sigterm)
         self.window.show_all()
         self._sync_filter_buttons()
+        if self.selected:
+            self.panel.select(self.selected)
 
     # ---- tamaño ----------------------------------------------------------------
 
@@ -206,6 +226,8 @@ class ThemeGallery:
         width, height = self._built_size
         area_h, area_v = self._css_box(self.area)
         width, height = width - area_h, height - area_v
+        panel_h, _panel_v = self._css_box(self.panel.widget)
+        width -= self.panel.width + panel_h
         probe = Gtk.Button()
         probe.get_style_context().add_class("tg-card")
         self.card_extra_w, self.card_extra_h = self._css_box(probe)
@@ -265,12 +287,6 @@ class ThemeGallery:
         self.count_label = Gtk.Label()
         self.count_label.set_name("tg-count")
         bar.pack_start(self.count_label, False, False, 0)
-
-        bar.pack_start(self._divider(), False, False, 0)
-        editor_btn = _icon_text_button(tm.PALETTE_ICON, t("temas", "editor_temas"), t("temas", "editor_colores"))
-        editor_btn.get_style_context().add_class("tg-tool-btn")
-        editor_btn.connect("clicked", lambda _b: tm.open_theme_editor())
-        bar.pack_start(editor_btn, False, False, 0)
 
         bar.pack_start(self._divider(), False, False, 0)
         self._build_rotation(bar)
@@ -381,17 +397,21 @@ class ThemeGallery:
     # ---- tarjetas ------------------------------------------------------------------
 
     def _build_card(self, fname):
-        """Fixed con el botón que aplica el tema y, ENCIMA como hermanos (no
-        adentro, o su clic también aplicaría el tema), los badges de
-        eliminar (arriba-izquierda) y favorito (arriba-derecha) -- mismo
-        patrón que el selector del dashboard."""
+        """Fixed con el botón de la tarjeta (clic selecciona, doble clic
+        aplica) y, ENCIMA como hermanos (no adentro, o su clic también
+        seleccionaría el tema), los badges de eliminar (arriba-izquierda) y
+        favorito (arriba-derecha) -- mismo patrón que el selector del
+        dashboard."""
         name = fname[: -len(".theme")]
         apply_btn = Gtk.Button()
         apply_btn.get_style_context().add_class("tg-card")
         if fname == self.active:
             apply_btn.get_style_context().add_class("active")
-        apply_btn.set_tooltip_text(name)
+        if fname == self.selected:
+            apply_btn.get_style_context().add_class("selected")
+        apply_btn.set_tooltip_text(t("temas", "tip_ge_tarjeta", name=name))
         apply_btn.connect("clicked", self._on_card_clicked, fname)
+        apply_btn.connect("button-press-event", self._on_card_press, fname)
 
         inner = Gtk.Fixed()
         inner.set_size_request(self.card_w, self.card_h)
@@ -400,11 +420,12 @@ class ThemeGallery:
         slot.get_style_context().add_class("tg-placeholder")
         inner.put(slot, 0, 0)
 
-        kind = self.kinds[fname]
-        if kind:
-            tag = Gtk.Label(label=t("temas", "galeria_tag_" + kind))
-            tag.get_style_context().add_class("tg-tag")
-            inner.put(tag, 36, 9)
+        # Los 8 colores del tema (con cambios sin guardar) en vez de la
+        # etiqueta IMG/VID, que ya dicen los filtros.
+        strip = Gtk.DrawingArea()
+        strip.set_size_request(8 * STRIP_DOT + 7 * STRIP_GAP + 12, STRIP_DOT + 8)
+        strip.connect("draw", self._draw_strip, fname)
+        inner.put(strip, 36, 10)
 
         name_row = Gtk.Box()
         name_row.set_size_request(self.card_w, -1)
@@ -437,9 +458,28 @@ class ThemeGallery:
         fav_btn.connect("clicked", self._on_fav_clicked, fname)
         card.put(fav_btn, inset + self.card_w - FAV_BADGE_W - 8, inset)
 
-        card.apply_btn, card.slot, card.fav_btn = apply_btn, slot, fav_btn
+        card.apply_btn, card.slot, card.fav_btn, card.strip = apply_btn, slot, fav_btn, strip
         self._sync_fav(fname, card)
         return card
+
+    def _draw_strip(self, area, cr, fname):
+        colors = self.panel.colors_of(fname)
+        w, h = area.get_allocated_width(), area.get_allocated_height()
+        theme_mockup.rounded(cr, 0, 0, w, h, h / 2)
+        cr.set_source_rgba(0, 0, 0, 0.55)
+        cr.fill()
+        x = 6
+        for name in theme_colors.PROPERTIES:
+            c = colors.get(name)
+            cr.arc(x + STRIP_DOT / 2, h / 2, STRIP_DOT / 2, 0, 6.2832)
+            if c:
+                cr.set_source_rgb(c["r"] / 255, c["g"] / 255, c["b"] / 255)
+                cr.fill_preserve()
+            cr.set_source_rgba(1, 1, 1, 0.25)
+            cr.set_line_width(1)
+            cr.stroke()
+            x += STRIP_DOT + STRIP_GAP
+        return False
 
     def _sync_fav(self, fname, card=None):
         card = card or self.cards[fname]
@@ -492,7 +532,12 @@ class ThemeGallery:
         self.themes.remove(fname)
         self.kinds.pop(fname, None)
         self.cards.pop(fname, None)
+        self.panel.forget(fname)
         self._layout()
+        if fname == self.selected:
+            visible = self._visible_themes()
+            if visible:
+                self._select(visible[0])
 
     def _visible_themes(self):
         if self.filter == "fav":
@@ -576,17 +621,85 @@ class ThemeGallery:
         return False
 
     def _on_card_clicked(self, _btn, fname):
+        self._select(fname)
+
+    def _on_card_press(self, _btn, event, fname):
+        if event.button == 1 and event.type == Gdk.EventType._2BUTTON_PRESS:
+            self._select(fname)
+            self.panel.apply()
+            return True
+        return False
+
+    def _select(self, fname, scroll=False):
+        if self.selected in self.cards:
+            self.cards[self.selected].apply_btn.get_style_context().remove_class("selected")
+        self.selected = fname
+        card = self.cards.get(fname)
+        if card:
+            card.apply_btn.get_style_context().add_class("selected")
+            if scroll:
+                self._scroll_to(card)
+        self.panel.select(fname)
+
+    def _scroll_to(self, card):
+        coords = card.translate_coordinates(self.grid, 0, 0)
+        if not coords:
+            return
+        x = coords[0]
+        adj = self.scroller.get_hadjustment()
+        w = card.get_allocated_width()
+        if x < adj.get_value():
+            adj.set_value(x)
+        elif x + w > adj.get_value() + adj.get_page_size():
+            adj.set_value(min(x + w - adj.get_page_size(), adj.get_upper() - adj.get_page_size()))
+
+    def _move(self, step):
+        visible = self._visible_themes()
+        if not visible:
+            return
+        i = visible.index(self.selected) if self.selected in visible else 0
+        j = i + step
+        if 0 <= j < len(visible):
+            self._select(visible[j], scroll=True)
+
+    def _on_panel_colors(self, fname):
+        card = self.cards.get(fname)
+        if card:
+            card.strip.queue_draw()
+
+    def _on_panel_applied(self, fname):
         if self.active in self.cards:
             self.cards[self.active].apply_btn.get_style_context().remove_class("active")
         self.active = fname
-        self.cards[fname].apply_btn.get_style_context().add_class("active")
-        tm.apply_theme(fname)
+        if fname in self.cards:
+            self.cards[fname].apply_btn.get_style_context().add_class("active")
+
+    def _on_theme_saved(self, fname):
+        """Tema nuevo desde "Guardar como": tarjeta y selección."""
+        self.themes = tm.list_themes()
+        self.kinds[fname] = _theme_kind(fname)
+        self.cards[fname] = self._build_card(fname)
+        self._layout()
+        self._generation += 1
+        threading.Thread(target=self._load_thumbnails, args=(self._generation,), daemon=True).start()
+        GLib.idle_add(lambda: self._select(fname, scroll=True) or False)
 
     # ---- ciclo de vida -----------------------------------------------------------------
 
     def _on_key(self, _widget, event):
         if event.keyval == Gdk.KEY_Escape:
-            self.window.destroy()
+            if not self.panel.cancel():
+                self.window.destroy()
+            return True
+        # Escribiendo un nombre o el intervalo: las teclas son del campo.
+        if isinstance(self.window.get_focus(), Gtk.Entry):
+            return False
+        steps = {Gdk.KEY_Up: -1, Gdk.KEY_Down: 1, Gdk.KEY_Left: -GRID_ROWS, Gdk.KEY_Right: GRID_ROWS}
+        if event.keyval in steps:
+            self._move(steps[event.keyval])
+            return True
+        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self.panel.apply()
             return True
         return False
 
