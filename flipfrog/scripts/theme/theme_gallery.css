@@ -195,7 +195,7 @@
 
 #tg-panel {
     background-color: alpha(@mybackground, 0.92);
-    border-radius: 4px;
+    border-radius: 5px;
     padding: 12px 14px;
 }
 
@@ -212,7 +212,7 @@
 .tg-state {
     background-color: alpha(@myforeground, 0.1);
     color: @myforeground;
-    border-radius: 4px;
+    border-radius: 5px;
     font-size: 10px;
     font-weight: 700;
     padding: 2px 8px;
@@ -253,7 +253,7 @@
 .tg-swatch {
     background-image: none;
     border: 1px solid alpha(@myforeground, 0.25);
-    border-radius: 4px;
+    border-radius: 5px;
     box-shadow: none;
     min-width: 34px;
     min-height: 20px;
@@ -264,7 +264,7 @@
     background-color: transparent;
     background-image: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 5px;
     box-shadow: none;
     min-width: 0;
     min-height: 0;
@@ -282,14 +282,14 @@
 #tg-panel scale trough {
     background-color: alpha(@myforeground, 0.15);
     border: none;
-    border-radius: 4px;
+    border-radius: 5px;
     min-height: 4px;
 }
 
 #tg-panel scale highlight {
     background-color: @myforegroundhover;
     border: none;
-    border-radius: 4px;
+    border-radius: 5px;
 }
 
 #tg-panel scale slider {
@@ -311,7 +311,7 @@
 .tg-secondary {
     background-image: none;
     border: none;
-    border-radius: 4px;
+    border-radius: 5px;
     box-shadow: none;
     font-size: 12px;
     font-weight: 700;
@@ -353,7 +353,7 @@
     color: @myforeground;
     border: none;
     box-shadow: none;
-    border-radius: 4px;
+    border-radius: 5px;
     font-size: 12px;
     min-height: 0;
     padding: 4px 8px;
