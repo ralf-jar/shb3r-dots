@@ -18,6 +18,7 @@ La galería es una ventana normal: los diálogos (color, preset, archivo)
 no necesitan el hide/show de layer-shell."""
 
 import copy
+import json
 import os
 import subprocess
 import threading
@@ -85,6 +86,12 @@ class ThemeEditorPanel:
         self.peek = False   # Tab: colores guardados
         self.fits = {}      # fname -> ajuste del fondo para self.mon (o None)
         self.backdrops = {} # fname -> color medio del fondo (contraste)
+        self.configs = {}   # fname -> (bar, look) que quedaría al aplicarlo
+        try:
+            self.current_config = theme_preset.dump()
+        except Exception as e:  # sin la config actual, la vista previa usa los defaults
+            print(e)
+            self.current_config = {"bar": {}, "look": {}}
         self.base = {}      # fname -> (líneas, colores) del archivo
         self.edits = {}     # fname -> colores con cambios sin guardar
         self.previews = {}  # fname -> (pixbuf, desenfocado) o None
@@ -235,12 +242,35 @@ class ThemeEditorPanel:
         return self.base[fname]
 
     def forget(self, fname):
-        for d in (self.base, self.edits, self.previews, self.history, self.fits, self.backdrops):
+        for d in (self.base, self.edits, self.previews, self.history, self.fits, self.backdrops,
+                  self.configs):
             d.pop(fname, None)
 
     def _wallpaper(self, fname):
         lines, _colors = self._base(fname)
         return tc.theme_wallpaper(lines) if lines else None
+
+    def _config_for(self, fname):
+        """(bar, look): la configuración del tema encima de la actual, igual
+        que al aplicarlo (una clave null = no tocar = la actual)."""
+        if fname not in self.configs:
+            lines, _colors = self._base(fname)
+            preset = None
+            for line in (lines or [])[:2]:
+                m = theme_preset.LINE_RE.match(line)
+                if m:
+                    try:
+                        preset = json.loads(m.group(1))
+                    except ValueError:
+                        preset = None
+            result = []
+            for section in ("bar", "look"):
+                merged = dict(self.current_config.get(section) or {})
+                own = (preset or {}).get(section) if isinstance(preset, dict) else None
+                merged.update({k: v for k, v in (own or {}).items() if v is not None})
+                result.append(merged)
+            self.configs[fname] = tuple(result)
+        return self.configs[fname]
 
     def _fit_for(self, fname):
         """Ajuste del fondo del tema para el monitor de la vista previa."""
@@ -556,9 +586,11 @@ class ThemeEditorPanel:
         # Con el cuentagotas, el fondo completo sin ajuste (así _sample
         # sabe qué pixel hay bajo el cursor).
         setting = None if self.picking else self._fit_for(self.fname)
-        theme_mockup.draw(cr, w, h, colors, pb, self.radius, self.family,
+        bar, look = self._config_for(self.fname)
+        theme_mockup.draw(cr, w, h, colors, pb, look.get("radius", self.radius),
+                          look.get("font_family", self.family),
                           wallpaper_only=bool(self.picking), blur=blur,
-                          fit=setting, mon_w=self.mon["width"])
+                          fit=setting, mon_w=self.mon["width"], bar=bar, look=look)
         if self._fade < 1.0:
             cr.pop_group_to_source()
             cr.paint_with_alpha(self._fade)
@@ -681,6 +713,8 @@ class ThemeEditorPanel:
     def _refresh_file(self, fname):
         """Releer el .theme sin perder los cambios sin guardar."""
         self.base.pop(fname, None)
+        self.configs.pop(fname, None)
+        self.mock.queue_draw()
         if fname == self.fname:
             self._sync_preset_chip()
 
@@ -816,6 +850,7 @@ class ThemeEditorPanel:
         self.edits.pop(fname, None)
         self.history.pop(fname, None)
         self.base.pop(fname, None)
+        self.configs.pop(fname, None)
         if is_active:
             # Wallpaper posiblemente nuevo: miniatura de video a regenerar.
             try:
