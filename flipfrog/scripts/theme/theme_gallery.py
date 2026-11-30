@@ -56,6 +56,10 @@ GRID_ROWS = 4
 CARD_RATIO = 0.62
 THUMB_WORKERS = 4
 REBUILD_DELAY_MS = 150
+# La ventana se muestra cuando ya terminó el cambio a WORKSPACE: duración
+# de la animación "workspaces" × ENTER_MARGIN (con un video en el
+# workspace que sale, el deslizamiento tarda más en verse terminado).
+ENTER_MARGIN = 1.6
 FAV_BADGE_W = 22
 STRIP_DOT = 9      # tira de colores de cada tarjeta
 STRIP_GAP = 4
@@ -93,6 +97,26 @@ def _focus_workspace(ws):
     _hypr(f"hl.dsp.focus({{ workspace = {common.workspace_selector(ws)} }})")
 
 
+def _workspace_anim_ms():
+    """Duración de la animación de workspaces en ms (0 si están apagadas).
+    `speed` de Hyprland va en décimas de segundo."""
+    import json
+    try:
+        enabled = json.loads(subprocess.run(["hyprctl", "-j", "getoption", "animations:enabled"],
+                                            capture_output=True, text=True, timeout=2).stdout)
+        if not enabled.get("int", enabled.get("bool", 1)):
+            return 0
+        data = json.loads(subprocess.run(["hyprctl", "-j", "animations"], capture_output=True,
+                                         text=True, timeout=2).stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return 0
+    leaves = data[0] if data and isinstance(data[0], list) else data
+    for leaf in leaves:
+        if isinstance(leaf, dict) and leaf.get("name") == "workspaces" and leaf.get("enabled"):
+            return int(float(leaf.get("speed", 0)) * 100)
+    return 0
+
+
 def _format_hours(hours):
     """Sin decimales de sobra: 1.0 -> "1", 0.25 -> "0.25"."""
     text = f"{hours:.2f}".rstrip("0").rstrip(".")
@@ -119,9 +143,14 @@ def _theme_kind(fname):
 
 class ThemeGallery:
     def __init__(self):
-        # El cambio al workspace lo hace la regla de ventana de
-        # windowrules.lua (workspace = WORKSPACE) al mapear.
+        # La regla de ventana de windowrules.lua (workspace = WORKSPACE) la
+        # manda ahí al mapear; antes se cambia al workspace vacío y la
+        # ventana se muestra al terminar la animación (si no, se encimaba
+        # sobre el workspace que va saliendo).
         self.previous_ws = _active_workspace()
+        enter_ms = int(_workspace_anim_ms() * ENTER_MARGIN)
+        if enter_ms:
+            _focus_workspace({"name": WORKSPACE[len("name:"):]})
 
         load_module_css(TOGGLE_CSS)
         load_module_css(CSS_FILE)
@@ -181,10 +210,17 @@ class ThemeGallery:
         self.window.connect("key-press-event", self._on_key)
         self.window.connect("destroy", self._on_destroy)
         GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self._on_sigterm)
+        if enter_ms:
+            GLib.timeout_add(enter_ms, self._show)
+        else:
+            self._show()
+
+    def _show(self):
         self.window.show_all()
         self._sync_filter_buttons()
         if self.selected:
             self.panel.select(self.selected)
+        return False
 
     # ---- tamaño ----------------------------------------------------------------
 
