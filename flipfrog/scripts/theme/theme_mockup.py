@@ -3,7 +3,12 @@
 aplicar nada): barra en cápsula con el reloj en degradado, una ventana
 inactiva y una activa (borde de Hyprland: myborders→myborders2 a 45°,
 inactiva myborderinactive) con texto de terminal, y un popup del panel
-con switches y una fila en hover. Lo usa la galería de temas."""
+con switches y una fila en hover. Lo usa la galería de temas.
+
+El fondo va con la proporción del monitor y el ajuste guardado de
+wallpaper_fit (Rellenar con su recorte, Doble capa, Estirar, Centrar),
+como se ve de verdad; las medidas de diseño son a DESIGN_H de alto y el
+ancho sale de la proporción."""
 
 import math
 
@@ -14,6 +19,9 @@ gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, Pango, PangoCairo
 import cairo
+
+DESIGN_H = 200
+_blur_cache = {}
 
 
 def _rgba(colors, name, alpha=1.0):
@@ -43,20 +51,107 @@ def cover_rect(pw, ph, w, h):
     return k, (w - pw * k) / 2, (h - ph * k) / 2
 
 
-def paint_wallpaper(cr, pixbuf, w, h, radius):
+def cover_region(crop, ratio, pw, ph):
+    """Rectángulo más grande con proporción `ratio` (ancho/alto en px)
+    dentro de `crop` (fracciones), centrado en él."""
+    x, y, w, h = crop
+    if (w * pw) / (h * ph) > ratio:
+        nw = h * ph * ratio / pw
+        return [x + (w - nw) / 2, y, nw, h]
+    nh = w * pw / ratio / ph
+    return [x, y + (h - nh) / 2, w, nh]
+
+
+def _paint_region(cr, pixbuf, region, dx, dy, dw, dh, filt=cairo.FILTER_GOOD):
+    x, y, w, h = region
+    pw, ph = pixbuf.get_width(), pixbuf.get_height()
+    sx, sy = dw / (w * pw), dh / (h * ph)
+    cr.save()
+    cr.rectangle(dx, dy, dw, dh)
+    cr.clip()
+    cr.translate(dx - x * pw * sx, dy - y * ph * sy)
+    cr.scale(sx, sy)
+    Gdk.cairo_set_source_pixbuf(cr, pixbuf, 0, 0)
+    cr.get_source().set_filter(filt)
+    cr.get_source().set_extend(cairo.EXTEND_PAD)
+    cr.paint()
+    cr.restore()
+
+
+def _blur_for(pixbuf, sigma_pct):
+    """Desenfoque aproximado de la capa de atrás: más chica la copia, más
+    desenfocada al escalarla de vuelta."""
+    size = max(6, int(90 / max(0.5, sigma_pct)))
+    key = (id(pixbuf), size)
+    if key not in _blur_cache:
+        if len(_blur_cache) > 24:
+            _blur_cache.clear()
+        _blur_cache[key] = blurred(pixbuf, size)
+    return _blur_cache[key]
+
+
+def paint_background(cr, pixbuf, w, h, radius, setting=None, mon_w=None):
+    """Fondo con el ajuste `setting` (wallpaper_fit normalizado, o None =
+    rellenar centrado). mon_w: ancho real del monitor (radio y Centrar)."""
     cr.save()
     rounded(cr, 0, 0, w, h, radius)
     cr.clip()
+    gray = 0.0 if pixbuf is not None else 0.12
+    cr.set_source_rgb(gray, gray, gray)
+    cr.paint()
     if pixbuf is None:
-        cr.set_source_rgb(0.12, 0.12, 0.12)
-        cr.paint()
-    else:
-        k, dx, dy = cover_rect(pixbuf.get_width(), pixbuf.get_height(), w, h)
-        cr.translate(dx, dy)
-        cr.scale(k, k)
-        Gdk.cairo_set_source_pixbuf(cr, pixbuf, 0, 0)
-        cr.get_source().set_filter(cairo.FILTER_GOOD)
-        cr.paint()
+        cr.restore()
+        return
+    pw, ph = pixbuf.get_width(), pixbuf.get_height()
+    s = setting or {"mode": "fill", "crop": [0.0, 0.0, 1.0, 1.0]}
+    mode, crop = s["mode"], s["crop"]
+    cw_px, ch_px = crop[2] * pw, crop[3] * ph
+    mon_k = w / mon_w if mon_w else 1
+    if mode == "fill":
+        _paint_region(cr, pixbuf, cover_region(crop, w / h, pw, ph), 0, 0, w, h)
+    elif mode == "stretch":
+        _paint_region(cr, pixbuf, crop, 0, 0, w, h)
+    elif mode == "center":
+        # pixbuf reducido: el tamaño real de la imagen en el monitor no se
+        # conoce aquí; se aproxima a su mitad del ancho del monitor.
+        dw = min(w, w * 0.5)
+        dh = dw * ch_px / cw_px
+        _paint_region(cr, pixbuf, crop, (w - dw) / 2, (h - dh) / 2, dw, dh)
+    else:  # blur (Doble capa) / fit
+        dim = s.get("dim", 0) / 100
+        target = s.get("dim_target", "back")
+        dim_back = mode == "blur" and target in ("back", "both")
+        dim_front = mode == "blur" and target in ("front", "both")
+        if mode == "blur" and s.get("back") == "color":
+            c = s.get("color", "#000000").lstrip("#")
+            cr.set_source_rgb(*(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+            cr.paint()
+        elif mode == "blur":
+            _paint_region(cr, _blur_for(pixbuf, s.get("blur", 3)), cover_region(crop, w / h, pw, ph),
+                          0, 0, w, h, cairo.FILTER_BILINEAR)
+        if dim_back and dim:
+            cr.set_source_rgba(0, 0, 0, dim)
+            cr.paint()
+        k = min(w / cw_px, h / ch_px) * s.get("size", 100) / 100
+        dw, dh = cw_px * k, ch_px * k
+        fx, fy = (w - dw) / 2, (h - dh) / 2
+        rr = min(s.get("round", 0) * mon_k, dw / 2, dh / 2)
+        if s.get("shadow"):
+            alpha = s["shadow"] / 100 * 0.9
+            off = 0.012 * h
+            for i in range(6, 0, -1):  # sombra suave aproximada
+                grow = i * 0.006 * h
+                rounded(cr, fx - grow, fy + off - grow, dw + 2 * grow, dh + 2 * grow, rr + grow)
+                cr.set_source_rgba(0, 0, 0, alpha / 8)
+                cr.fill()
+        cr.save()
+        rounded(cr, fx, fy, dw, dh, rr)
+        cr.clip()
+        _paint_region(cr, pixbuf, crop, fx, fy, dw, dh)
+        if dim_front and dim:
+            cr.set_source_rgba(0, 0, 0, dim)
+            cr.paint()
+        cr.restore()
     cr.restore()
 
 
@@ -153,17 +248,19 @@ def _window(cr, x, y, w, h, radius, colors, active):
     cr.fill()
 
 
-def draw(cr, w, h, colors, pixbuf, radius=6, family=None, wallpaper_only=False, blur=None):
-    """Todo en coordenadas de un área de w×h. `blur`: de blurred(pixbuf)."""
-    paint_wallpaper(cr, pixbuf, w, h, radius)
+def draw(cr, w, h, colors, pixbuf, radius=6, family=None, wallpaper_only=False, blur=None,
+         fit=None, mon_w=None):
+    """Todo en coordenadas de un área de w×h. `blur`: de blurred(pixbuf);
+    `fit`: ajuste del fondo para este monitor (ver paint_background)."""
+    paint_background(cr, pixbuf, w, h, radius, fit, mon_w)
     if wallpaper_only:
         return
-    k = w / 400  # medidas de diseño a 400 px de ancho
+    k = h / DESIGN_H
     cr.save()
     rounded(cr, 0, 0, w, h, radius)
     cr.clip()
     cr.scale(k, k)
-    W, H = 400, h / k
+    W, H = w / k, DESIGN_H
     r = min(radius, 10)
 
     def frost(x, y, rw, rh):
@@ -207,7 +304,7 @@ def draw(cr, w, h, colors, pixbuf, radius=6, family=None, wallpaper_only=False, 
     frost(12, top, 170, H - top - 50)
     _window(cr, 12, top, 170, H - top - 50, r, colors, active=False)
     text.draw("notas.txt", 22, top + 8, 8, _rgb(colors, "myforeground", 0.55))
-    ax, ay, aw, ah = 34, top + 34, 200, H - top - 44
+    ax, ay, aw, ah = 34, top + 34, max(150, min(200, W - 148 - 34 - 12)), H - top - 44
     frost(ax, ay, aw, ah)
     _window(cr, ax, ay, aw, ah, r, colors, active=True)
     lx, ly = ax + 10, ay + 9
@@ -220,7 +317,7 @@ def draw(cr, w, h, colors, pixbuf, radius=6, family=None, wallpaper_only=False, 
     text.draw("texto resaltado", lx, ly + 16 + 3 * 13 + 4, 8.5, accent, bold=True)
 
     # --- popup del panel: fila normal, fila en hover, botón
-    px, py, pw_, ph = 252, top, 136, 132
+    px, py, pw_, ph = W - 148, top, 136, 132
     frost(px, py, pw_, ph)
     rounded(cr, px, py, pw_, ph, r)
     cr.set_source_rgba(*_rgba(colors, "mybackground"))

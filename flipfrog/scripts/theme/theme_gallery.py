@@ -13,13 +13,17 @@ favoritos, apply_theme), sin tocar su UI.
 
 Clic en una tarjeta = seleccionarla: el panel de la derecha
 (theme_gallery_editor.py) muestra la vista previa y edita sus colores.
-Doble clic, Enter o "Aplicar" = aplicarlo. Flechas = moverse."""
+Doble clic, Enter o "Aplicar" = aplicarlo. Flechas = moverse. Escribir
+filtra por nombre (sin acentos ni mayúsculas); Esc limpia el filtro y,
+vacío, cierra. Los badges de eliminar/favorito se ven al pasar el mouse
+(la estrella de los favoritos, siempre)."""
 
 import os
 import signal
 import subprocess
 import sys
 import threading
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 import gi
@@ -136,6 +140,11 @@ def _only_decimal(entry, text, _length, _position):
             return
 
 
+def _fold(text):
+    """Sin acentos ni mayúsculas, para filtrar por nombre."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
+
+
 def _theme_kind(fname):
     path = tm.theme_wallpaper_path(fname)
     if not path:
@@ -167,6 +176,7 @@ class ThemeGallery:
         self.active = tm.active_theme_name()
         self.selected = self.active if self.active in self.themes else (self.themes[0] if self.themes else None)
         self.filter = "all"
+        self.query = ""
         self.cards = {}
         self.card_w = self.card_h = 0
         self._built_size = (0, 0)
@@ -197,7 +207,7 @@ class ThemeGallery:
         # Rejilla y panel juntos, centrados como grupo (el panel no se
         # queda pegado a la orilla de la ventana).
         self.panel = ThemeEditorPanel(self.window, self._on_panel_colors, self._on_theme_saved,
-                                      self._on_panel_applied)
+                                      self._on_panel_applied, self._on_wallpaper_changed)
         group = Gtk.Box(spacing=0)
         group.set_halign(Gtk.Align.CENTER)
         group.pack_start(scroller, False, False, 0)
@@ -207,6 +217,7 @@ class ThemeGallery:
         self.window.add(root)
 
         self.window.connect("key-press-event", self._on_key)
+        self.window.connect("key-release-event", self._on_key_release)
         self.window.connect("destroy", self._on_destroy)
         GLibUnix.signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self._on_sigterm)
         if enter_ms:
@@ -322,6 +333,15 @@ class ThemeGallery:
         self.count_label = Gtk.Label()
         self.count_label.set_name("tg-count")
         bar.pack_start(self.count_label, False, False, 0)
+
+        self.search = Gtk.SearchEntry()
+        self.search.set_name("tg-search")
+        self.search.set_placeholder_text(t("temas", "ge_buscar"))
+        self.search.set_width_chars(14)
+        self.search.set_valign(Gtk.Align.CENTER)
+        self.search.set_tooltip_text(t("temas", "tip_ge_buscar"))
+        self.search.connect("search-changed", self._on_search)
+        bar.pack_start(self.search, False, False, 0)
 
         bar.pack_start(self._divider(), False, False, 0)
         self._build_rotation(bar)
@@ -472,8 +492,14 @@ class ThemeGallery:
         inner.put(name_row, 0, self.card_h - 32)
         apply_btn.add(inner)
 
-        card = Gtk.Fixed()
-        card.put(apply_btn, 0, 0)
+        fixed = Gtk.Fixed()
+        fixed.put(apply_btn, 0, 0)
+        # EventBox sin ventana visible: enter/leave de toda la tarjeta
+        # (botón y badges) para mostrar los badges al pasar el mouse.
+        card = Gtk.EventBox()
+        card.set_visible_window(False)
+        card.add_events(Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK)
+        card.add(fixed)
         # Esquina de adentro de la tarjeta: margin+borde de .tg-card (mitad
         # de lo que suma _css_box a lo ancho) + 4px de aire.
         inset = self.card_extra_w // 2 + 4
@@ -484,18 +510,32 @@ class ThemeGallery:
         delete_btn.set_always_show_image(True)
         delete_btn.set_tooltip_text(t("temas", "tooltip_eliminar_tema"))
         delete_btn.connect("clicked", self._on_delete_clicked, fname)
-        card.put(delete_btn, inset, inset)
+        fixed.put(delete_btn, inset, inset)
 
         fav_btn = Gtk.Button(label="★")
         fav_btn.get_style_context().add_class("tg-badge")
         fav_btn.get_style_context().add_class("tg-fav")
         fav_btn.set_tooltip_text(t("temas", "galeria_favorito_tooltip"))
         fav_btn.connect("clicked", self._on_fav_clicked, fname)
-        card.put(fav_btn, inset + self.card_w - FAV_BADGE_W - 8, inset)
+        fixed.put(fav_btn, inset + self.card_w - FAV_BADGE_W - 8, inset)
 
         card.apply_btn, card.slot, card.fav_btn, card.strip = apply_btn, slot, fav_btn, strip
+        card.badges = (delete_btn, fav_btn)
+        card.connect("enter-notify-event", self._on_card_hover, True)
+        card.connect("leave-notify-event", self._on_card_hover, False)
         self._sync_fav(fname, card)
         return card
+
+    @staticmethod
+    def _on_card_hover(card, event, inside):
+        # Pasar del fondo de la tarjeta a un hijo (botón, badge) también
+        # llega como leave, con detalle INFERIOR: no es salir.
+        if not inside and event.detail == Gdk.NotifyType.INFERIOR:
+            return False
+        for badge in card.badges:
+            ctx = badge.get_style_context()
+            (ctx.add_class if inside else ctx.remove_class)("show")
+        return False
 
     def _draw_strip(self, area, cr, fname):
         colors = self.panel.colors_of(fname)
@@ -576,10 +616,21 @@ class ThemeGallery:
 
     def _visible_themes(self):
         if self.filter == "fav":
-            return [f for f in self.themes if f[: -len(".theme")] in self.favorites]
-        if self.filter in ("pic", "vid"):
-            return [f for f in self.themes if self.kinds[f] == self.filter]
-        return list(self.themes)
+            themes = [f for f in self.themes if f[: -len(".theme")] in self.favorites]
+        elif self.filter in ("pic", "vid"):
+            themes = [f for f in self.themes if self.kinds[f] == self.filter]
+        else:
+            themes = list(self.themes)
+        if self.query:
+            themes = [f for f in themes if self.query in _fold(f[: -len(".theme")])]
+        return themes
+
+    def _on_search(self, entry):
+        self.query = _fold(entry.get_text().strip())
+        self._layout()
+        visible = self._visible_themes()
+        if visible and self.selected not in visible:
+            self._select(visible[0])
 
     def _clear_grid(self):
         for column in self.grid.get_children():
@@ -650,6 +701,8 @@ class ThemeGallery:
         card = self.cards.get(fname)
         if generation != self._generation or card is None:
             return False
+        for old in card.slot.get_children():
+            card.slot.remove(old)
         image = Gtk.Image.new_from_pixbuf(pixbuf)
         image.get_style_context().add_class("tg-thumb")
         card.slot.add(image)
@@ -714,6 +767,17 @@ class ThemeGallery:
         if fname in self.cards:
             self.cards[fname].apply_btn.get_style_context().add_class("active")
 
+    def _on_wallpaper_changed(self, fname):
+        """Fondo nuevo desde el panel: rehacer esa tarjeta sin perder el scroll."""
+        self.kinds[fname] = _theme_kind(fname)
+        self.cards[fname] = self._build_card(fname)
+        adj = self.scroller.get_hadjustment()
+        value = adj.get_value()
+        self._layout()
+        GLib.idle_add(lambda: adj.set_value(value) or False)
+        self._generation += 1
+        threading.Thread(target=self._load_thumbnails, args=(self._generation,), daemon=True).start()
+
     def _on_theme_saved(self, fname):
         """Tema nuevo desde "Guardar como": tarjeta y selección."""
         self.themes = tm.list_themes()
@@ -727,19 +791,46 @@ class ThemeGallery:
     # ---- ciclo de vida -----------------------------------------------------------------
 
     def _on_key(self, _widget, event):
-        if event.keyval == Gdk.KEY_Escape:
-            if not self.panel.cancel():
-                self.window.destroy()
+        key, state = event.keyval, event.state
+        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        focus = self.window.get_focus()
+        in_search = focus is self.search
+        if key == Gdk.KEY_Escape:
+            if self.panel.cancel():
+                return True
+            if self.search.get_text():
+                self.search.set_text("")
+                return True
+            self.window.destroy()
+            return True
+        # Deshacer/rehacer (las Gtk.Entry de GTK3 no tienen historial propio).
+        if ctrl and key in (Gdk.KEY_z, Gdk.KEY_Z, Gdk.KEY_y, Gdk.KEY_Y):
+            redo = key in (Gdk.KEY_y, Gdk.KEY_Y) or bool(state & Gdk.ModifierType.SHIFT_MASK)
+            self.panel.redo() if redo else self.panel.undo()
+            return True
+        if key in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab):
+            self.panel.set_peek(True)
             return True
         # Escribiendo un nombre o el intervalo: las teclas son del campo.
-        if isinstance(self.window.get_focus(), Gtk.Entry):
+        if isinstance(focus, Gtk.Entry) and not in_search:
             return False
         steps = {Gdk.KEY_Up: -1, Gdk.KEY_Down: 1, Gdk.KEY_Left: -GRID_ROWS, Gdk.KEY_Right: GRID_ROWS}
-        if event.keyval in steps:
-            self._move(steps[event.keyval])
+        if key in steps and not (in_search and key in (Gdk.KEY_Left, Gdk.KEY_Right)):
+            self._move(steps[key])
             return True
-        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+        if key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             self.panel.apply()
+            return True
+        # Cualquier letra fuera de un campo empieza a filtrar.
+        if not in_search and not ctrl and not (state & Gdk.ModifierType.MOD1_MASK) \
+                and Gdk.keyval_to_unicode(key) > 32:
+            self.search.grab_focus_without_selecting()
+            return self.search.handle_event(event)
+        return False
+
+    def _on_key_release(self, _widget, event):
+        if event.keyval in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab):
+            self.panel.set_peek(False)
             return True
         return False
 
