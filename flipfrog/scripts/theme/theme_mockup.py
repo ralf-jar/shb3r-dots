@@ -8,7 +8,12 @@ con switches y una fila en hover. Lo usa la galería de temas.
 El fondo va con la proporción del monitor y el ajuste guardado de
 wallpaper_fit (Rellenar con su recorte, Doble capa, Estirar, Centrar),
 como se ve de verdad; las medidas de diseño son a DESIGN_H de alto y el
-ancho sale de la proporción."""
+ancho sale de la proporción.
+
+`bar`/`look`: la configuración que quedaría al aplicar el tema (la suya
+si trae `/* preset */`, si no la actual; ver theme_preset.dump): barra
+en islas o cápsula, barra completa, fondo transparente, ranita, métricas,
+reloj extendido/degradado; borde, gaps y opacidad de las ventanas."""
 
 import math
 
@@ -232,9 +237,19 @@ def _switch(cr, x, y, on, colors):
     cr.fill()
 
 
-def _window(cr, x, y, w, h, radius, colors, active):
-    bw = 2
+def _window(cr, x, y, w, h, radius, colors, active, bw=2, opacity=1.0):
+    """Ventana de Hyprland: cuerpo `mybackground` × opacidad de ventanas
+    (Personalización) y borde de `bw` px como anillo (par-impar)."""
+    inner_r = max(0, radius - bw)
+    rounded(cr, x + bw, y + bw, w - 2 * bw, h - 2 * bw, inner_r)
+    cr.set_source_rgba(*_rgba(colors, "mybackground", opacity))
+    cr.fill()
+    if bw <= 0:
+        return
+    cr.save()
+    cr.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
     rounded(cr, x, y, w, h, radius)
+    rounded(cr, x + bw, y + bw, w - 2 * bw, h - 2 * bw, inner_r)
     if active:
         grad = cairo.LinearGradient(x, y + h, x + w, y)  # 45°
         grad.add_color_stop_rgba(0, *_rgba(colors, "myborders"))
@@ -243,13 +258,131 @@ def _window(cr, x, y, w, h, radius, colors, active):
     else:
         cr.set_source_rgba(*_rgba(colors, "myborderinactive"))
     cr.fill()
-    rounded(cr, x + bw, y + bw, w - 2 * bw, h - 2 * bw, max(0, radius - bw))
-    cr.set_source_rgba(*_rgba(colors, "mybackground"))
+    cr.restore()
+
+
+def _frog(cr, x, cy, size, color):
+    """Ranita mínima (cara con dos ojos), como la de la barra."""
+    r = size / 2
+    cr.set_source_rgba(*color)
+    cr.arc(x + r, cy + r * 0.15, r * 0.85, 0, 2 * math.pi)
     cr.fill()
+    for dx in (-0.45, 0.45):
+        cr.arc(x + r + dx * r, cy - r * 0.45, r * 0.38, 0, 2 * math.pi)
+        cr.fill()
+    cr.set_source_rgba(0, 0, 0, 0.55)
+    for dx in (-0.45, 0.45):
+        cr.arc(x + r + dx * r, cy - r * 0.45, r * 0.16, 0, 2 * math.pi)
+        cr.fill()
+
+
+def _draw_bar(cr, text, W, colors, bar, r, frost):
+    """Barra como bar.py: islas (píldoras sueltas, reloj al centro) o
+    cápsula (todo en una píldora al centro); "Barra completa" = tira a lo
+    ancho pegada arriba con las píldoras sin fondo; "Fondo transparente" =
+    sin fondo (tira o píldoras). Devuelve la y donde termina."""
+    fg = _rgb(colors, "myforeground")
+    accent = _rgb(colors, "myforegroundhover")
+    accent2 = _rgb(colors, "myforegroundhover2")
+    islas = bar.get("layout", "islas") != "capsula"
+    full = bool(bar.get("full_width"))
+    transparent = bool(bar.get("transparent"))
+    pill_h = 16 if full else (19 if islas else 18)
+    top = 0 if full else 4
+    mid = top + pill_h / 2
+    pill_bg = not transparent and not full
+
+    if full:
+        if not transparent:
+            frost(0, 0, W, pill_h)
+            cr.rectangle(0, 0, W, pill_h)
+            cr.set_source_rgba(*_rgba(colors, "mybackground"))
+            cr.fill()
+
+    def pill(x, w):
+        if pill_bg:
+            frost(x, top, w, pill_h)
+            rounded(cr, x, top, w, pill_h, r)
+            cr.set_source_rgba(*_rgba(colors, "mybackground"))
+            cr.fill()
+
+    px = 8.5
+    clock = "Lun 30 de nov 2:44 PM" if bar.get("clock_extended", True) else "2:44 PM"
+    cw, _ch = text.size(clock, px, bold=True)
+    if bar.get("clock_gradient", True):
+        def clock_src(cx):
+            grad = cairo.LinearGradient(cx, 0, cx + cw, 0)
+            grad.add_color_stop_rgba(0, *accent)
+            grad.add_color_stop_rgba(1, *accent2)
+            return grad
+    else:
+        def clock_src(_cx):
+            return accent
+    ws = "123"
+    ws_w = sum(text.size(n, px, bold=True)[0] for n in ws) + 7 * (len(ws) - 1)
+    show_ws = bar.get("workspaces") or bar.get("ws_icons")
+
+    def draw_ws(x):
+        if bar.get("workspaces"):
+            for i, n in enumerate(ws):
+                x += text.draw(n, x, 0, px, accent if i == 1 else _rgb(colors, "myforeground", 0.6),
+                               bold=True, vcenter=mid) + 7
+        else:  # solo íconos de ventanas: puntos
+            for i in range(3):
+                cr.arc(x + 4 + i * 11, mid, 3.2, 0, 2 * math.pi)
+                cr.set_source_rgba(*(accent if i == 0 else _rgb(colors, "myforeground", 0.6)))
+                cr.fill()
+
+    def power(cx):
+        cr.new_path()
+        cr.arc(cx, mid, 3.4, -math.pi * 0.35, math.pi * 1.35)
+        cr.set_source_rgba(*fg)
+        cr.set_line_width(1.2)
+        cr.stroke()
+        cr.move_to(cx, mid - 4.4)
+        cr.line_to(cx, mid - 0.8)
+        cr.stroke()
+
+    sysmon = "12% 41°"
+    if islas:
+        x = 10
+        if bar.get("frog", True):
+            pill(x, 22)
+            _frog(cr, x + 5, mid, 12, accent)
+            x += 26
+        if show_ws:
+            w = (ws_w if bar.get("workspaces") else 30) + 16
+            pill(x, w)
+            draw_ws(x + 8)
+            x += w + 4
+        if bar.get("sysmon"):
+            w = text.size(sysmon, 7.5)[0] + 14
+            pill(x, w)
+            text.draw(sysmon, x + 7, 0, 7.5, _rgb(colors, "myforeground", 0.8), vcenter=mid)
+        cx = (W - cw) / 2
+        pill(cx - 9, cw + 18)
+        text.draw(clock, cx, 0, px, clock_src(cx), bold=True, vcenter=mid)
+        pill(W - 32, 22)
+        power(W - 21)
+    else:
+        parts = (22 if bar.get("frog", True) else 0) + ((ws_w if bar.get("workspaces") else 30) + 12 if show_ws else 0)
+        total = parts + cw + 12 + 20 + 16
+        x = (W - total) / 2
+        pill(x, total)
+        x += 8
+        if bar.get("frog", True):
+            _frog(cr, x, mid, 12, accent)
+            x += 22
+        if show_ws:
+            draw_ws(x)
+            x += (ws_w if bar.get("workspaces") else 30) + 12
+        text.draw(clock, x, 0, px, clock_src(x), bold=True, vcenter=mid)
+        power(x + cw + 16)
+    return top + pill_h
 
 
 def draw(cr, w, h, colors, pixbuf, radius=6, family=None, wallpaper_only=False, blur=None,
-         fit=None, mon_w=None):
+         fit=None, mon_w=None, bar=None, look=None):
     """Todo en coordenadas de un área de w×h. `blur`: de blurred(pixbuf);
     `fit`: ajuste del fondo para este monitor (ver paint_background)."""
     paint_background(cr, pixbuf, w, h, radius, fit, mon_w)
@@ -274,39 +407,20 @@ def draw(cr, w, h, colors, pixbuf, radius=6, family=None, wallpaper_only=False, 
     accent = _rgb(colors, "myforegroundhover")
     accent2 = _rgb(colors, "myforegroundhover2")
 
-    # --- barra (cápsula): workspaces, reloj en degradado, power
-    bar_w, bar_h, bar_y = 200, 20, 8
-    bx = (W - bar_w) / 2
-    frost(bx, bar_y, bar_w, bar_h)
-    rounded(cr, bx, bar_y, bar_w, bar_h, r)
-    cr.set_source_rgba(*_rgba(colors, "mybackground"))
-    cr.fill()
-    mid = bar_y + bar_h / 2
-    x = bx + 12
-    for i, n in enumerate("123"):
-        x += text.draw(n, x, 0, 9, accent if i == 1 else _rgb(colors, "myforeground", 0.6),
-                       bold=True, vcenter=mid) + 8
-    clock = "Lun 30 2:44 PM"
-    cw, _ch = text.size(clock, 9, bold=True)
-    cx = (W - cw) / 2
-    grad = cairo.LinearGradient(cx, 0, cx + cw, 0)
-    grad.add_color_stop_rgba(0, *accent)
-    grad.add_color_stop_rgba(1, *accent2)
-    text.draw(clock, cx, 0, 9, grad, bold=True, vcenter=mid)
-    cr.new_path()
-    cr.arc(bx + bar_w - 14, mid, 3.5, -math.pi * 0.35, math.pi * 1.35)
-    cr.set_source_rgba(*fg)
-    cr.set_line_width(1.3)
-    cr.stroke()
+    bar_bottom = _draw_bar(cr, text, W, colors, bar or {}, r, frost)
 
     # --- ventana inactiva (detrás) y activa
-    top = bar_y + bar_h + 10
+    look = look or {}
+    gap = min(16, max(4, look.get("gaps_out", 10) * 0.6))
+    bw = min(4, look.get("border_size", 2))
+    opacity = look.get("opacity", 1.0)
+    top = bar_bottom + gap
     frost(12, top, 170, H - top - 50)
-    _window(cr, 12, top, 170, H - top - 50, r, colors, active=False)
+    _window(cr, 12, top, 170, H - top - 50, r, colors, active=False, bw=bw, opacity=opacity)
     text.draw("notas.txt", 22, top + 8, 8, _rgb(colors, "myforeground", 0.55))
     ax, ay, aw, ah = 34, top + 34, max(150, min(200, W - 148 - 34 - 12)), H - top - 44
     frost(ax, ay, aw, ah)
-    _window(cr, ax, ay, aw, ah, r, colors, active=True)
+    _window(cr, ax, ay, aw, ah, r, colors, active=True, bw=bw, opacity=opacity)
     lx, ly = ax + 10, ay + 9
     pw = text.draw("~ ❯ ", lx, ly, 8.5, accent2, bold=True)
     text.draw("fastfetch", lx + pw, ly, 8.5, fg)
