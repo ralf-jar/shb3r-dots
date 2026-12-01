@@ -126,9 +126,16 @@ class AlarmPopup:
         else:
             days_text = t("alarmas", "una_vez")
         days_label = Gtk.Label(label=days_text)
-        days_label.set_halign(Gtk.Align.START)
         days_label.get_style_context().add_class("alarm-days")
-        info_box.pack_start(days_label, False, False, 0)
+        days_line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        days_line.set_halign(Gtk.Align.START)
+        days_line.pack_start(days_label, False, False, 0)
+        if alarm.get("shutdown"):
+            off_icon = Gtk.Image.new_from_icon_name("system-shutdown-symbolic", Gtk.IconSize.MENU)
+            off_icon.set_tooltip_text(t("alarmas", "apagar_tooltip"))
+            off_icon.get_style_context().add_class("alarm-shutdown-icon")
+            days_line.pack_start(off_icon, False, False, 0)
+        info_box.pack_start(days_line, False, False, 0)
 
         if alarm.get("label"):
             name_label = Gtk.Label(label=alarm["label"])
@@ -251,6 +258,12 @@ class AlarmPopup:
             self.day_toggles.append(btn)
         box.pack_start(days_row, False, False, 0)
 
+        self.shutdown_check = Gtk.CheckButton(label=t("alarmas", "apagar"))
+        self.shutdown_check.set_tooltip_text(t("alarmas", "apagar_tooltip"))
+        self.shutdown_check.set_halign(Gtk.Align.CENTER)
+        self.shutdown_check.get_style_context().add_class("alarm-shutdown-check")
+        box.pack_start(self.shutdown_check, False, False, 0)
+
         btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         btn_row.set_halign(Gtk.Align.CENTER)
         cancel_btn = Gtk.Button(label=t("alarmas", "cancelar"))
@@ -279,6 +292,7 @@ class AlarmPopup:
             self.label_entry.set_text("")
             for btn in self.day_toggles:
                 btn.set_active(False)
+            self.shutdown_check.set_active(False)
         else:
             alarm = next((a for a in alarms_store.load_alarms() if a["id"] == alarm_id), None)
             if alarm is None:
@@ -290,6 +304,7 @@ class AlarmPopup:
             days = set(alarm.get("days") or [])
             for i, btn in enumerate(self.day_toggles):
                 btn.set_active(i in days)
+            self.shutdown_check.set_active(bool(alarm.get("shutdown")))
         self.stack.set_visible_child_name("editor")
 
     def _show_list(self):
@@ -301,13 +316,14 @@ class AlarmPopup:
         minute = int(self.minute_spin.get_value())
         label = self.label_entry.get_text().strip()
         days = [i for i, btn in enumerate(self.day_toggles) if btn.get_active()]
+        shutdown = self.shutdown_check.get_active()
 
         alarms = alarms_store.load_alarms()
         if self.editing_id is None:
             alarms.append({
                 "id": alarms_store.new_alarm_id(),
                 "hour": hour, "minute": minute, "label": label,
-                "days": days, "enabled": True, "last_fired": None,
+                "days": days, "shutdown": shutdown, "enabled": True, "last_fired": None,
             })
         else:
             for a in alarms:
@@ -316,6 +332,7 @@ class AlarmPopup:
                     a["minute"] = minute
                     a["label"] = label
                     a["days"] = days
+                    a["shutdown"] = shutdown
                     # Si se reprograma hora/días de una que ya sonó hoy,
                     # se rearma -- si no, quedaría "pegada" sin sonar
                     # hasta mañana por el guardia last_fired.

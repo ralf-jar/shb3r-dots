@@ -120,6 +120,19 @@ window {
     padding: 4px 12px;
 }
 
+.alarm-shutdown-icon {
+    color: @myforegroundhover;
+}
+
+/* Check "Apagar": apaga la PC al sonar (con margen para cancelar) */
+.alarm-shutdown-check {
+    color: @myforegroundhover;
+    font-weight: 700;
+}
+.alarm-shutdown-check label {
+    padding-left: 6px;
+}
+
 /* Cápsulas de día (Lun-Dom), mismo look "tecla física" que
    .keybinds-keycap (keybinds_popup.css) pero clickeables
    (Gtk.ToggleButton en vez de Gtk.Label). */
