@@ -51,7 +51,7 @@ REPLACE_WAIT_S = 3
 def _replace_running():
     """Espera a que la barra anterior muera antes de seguir: si el nombre
     del StatusNotifierWatcher pasa directo de un dueño a otro, las apps
-    Qt (ZapZap, Stremio) no se vuelven a registrar -- solo reaccionan
+    Qt (Stremio) no se vuelven a registrar -- solo reaccionan
     cuando aparece desde cero."""
     try:
         with open(LOCK) as f:

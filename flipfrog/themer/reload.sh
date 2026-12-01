@@ -25,6 +25,9 @@ python3 "$(dirname "$0")/sync_fastfetch.py"
 echo "Recoloreando btop (tema generado, recarga en caliente con SIGUSR2)..."
 python3 "$(dirname "$0")/sync_btop.py"
 
+echo "Recoloreando ZapFast (paleta Flipfrog, recarga sola)..."
+python3 "$(dirname "$0")/sync_zapfast.py"
+
 echo "Sincronizando Vesktop (color de fondo, aplica la próxima vez que abras/reinicies la app)..."
 python3 "$(dirname "$0")/sync_vesktop.py"
 

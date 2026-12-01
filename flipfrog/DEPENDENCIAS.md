@@ -66,7 +66,7 @@ Pedido explícito del usuario para que una instalación nueva quede lista para u
 | `loupe` | Visor de imágenes predeterminado (`mimeapps.list`) |
 | `bibata-cursor-theme-bin` (AUR) | Cursor que espera `uwsm/env` |
 | `millennium-bin` (AUR, *extra*) | Temas de Steam (`sync_millennium.py`) |
-| `zapzap` (AUR, *extra*) | WhatsApp (autostart) |
+| `zapfast-bin` (AUR, *extra*) | WhatsApp (autostart; colores del tema con `sync_zapfast.py`) |
 | `stremio` (AUR, *extra*) | Películas y series en streaming |
 | `onlyoffice-bin` (*extra*) | Oficina |
 | `gimp` (*extra*) | Editor de imágenes |

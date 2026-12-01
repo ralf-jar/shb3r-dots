@@ -57,15 +57,14 @@ hl.on("hyprland.start", function ()
 
     -- Extras
     -- Las tres arrancan minimizadas a la bandeja: Vesktop con
-    -- --start-minimized, Steam con -silent, ZapZap con su ajuste
-    -- system/start_background (no tiene opción de línea de comandos;
-    -- --setSettings lo guarda y sigue abriendo la app).
+    -- --start-minimized, Steam con -silent, ZapFast con --start-hidden
+    -- (necesita "Seguir ejecutándose al cerrar la ventana", prendido de fábrica).
     -- name: Vesktop (Discord)
     hl.exec_cmd("nm-online -q -t 30; vesktop --enable-features=UseOzonePlatform --ozone-platform=wayland --start-minimized")
     -- name: Steam
     hl.exec_cmd("steam -silent")
-    -- name: ZapZap (WhatsApp)
-    hl.exec_cmd("zapzap --setSettings system/start_background true")
+    -- name: ZapFast (WhatsApp)
+    hl.exec_cmd("zapfast --start-hidden")
     -- name: OpenRGB (perfil)
     -- hl.exec_cmd("openrgb --startminimized --profile white")
     -- name: OpenRGB (tira LED)

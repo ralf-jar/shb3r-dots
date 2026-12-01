@@ -245,7 +245,7 @@ tooltip label {
 
 /* ---- Tray ----
    Mismo criterio que sonido/Bluetooth: en cápsula aparece con el hover
-   del grupo; needs-attention (p.ej. ZapZap con mensaje sin leer) siempre
+   del grupo; needs-attention (p.ej. una app con mensaje sin leer) siempre
    visible. */
 #tray {
     margin-right: 2px;

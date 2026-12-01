@@ -126,7 +126,7 @@ fi  # ---- fin teclado
 EXTRAS_LIST=(
     "brave|Internet|Brave Origin|navegador (el que abre SUPER+B y los enlaces)|brave-origin"
     "vesktop|Internet|Discord (Vesktop)|Discord con soporte para compartir pantalla en Wayland|vesktop"
-    "zapzap|Internet|WhatsApp (ZapZap)|WhatsApp Web como app propia|zapzap"
+    "zapfast|Internet|WhatsApp (ZapFast)|cliente nativo de WhatsApp, ligero|zapfast"
     "stremio|Internet|Stremio|películas y series en streaming|stremio"
     "onlyoffice|Oficina y creación|OnlyOffice|documentos, hojas de cálculo y presentaciones|onlyoffice-desktopeditors"
     "gimp|Oficina y creación|GIMP|editor de imágenes|gimp"
@@ -503,7 +503,7 @@ run paru -S --needed --noconfirm --skipreview "${APPS_AUR[@]}" \
 fi  # ---- fin apps base
 
 # Cada extra se salta si su comando ya existe: en la máquina de origen
-# vesktop y zapzap vinieron de AUR y los paquetes de los repos chocarían.
+# vesktop vino de AUR y los paquetes de los repos chocarían.
 # python-onnxruntime-cpu ANTES de piper-tts a propósito -- piper-tts
 # depende de un proveedor de python-onnxruntime y, sin resolverlo primero,
 # paru pregunta de forma interactiva (cpu/cuda/rocm...).
@@ -536,7 +536,7 @@ if want davinci davinci-resolve; then
 fi
 extra audiolibros && EXTRAS_PACMAN+=(python-onnxruntime-cpu) && EXTRAS_AUR+=(piper-tts)
 extra millennium  && EXTRAS_AUR+=(millennium-bin)
-want zapzap      zapzap                    && EXTRAS_AUR+=(zapzap)
+want zapfast     zapfast                   && EXTRAS_AUR+=(zapfast-bin)
 want stremio     stremio                   && EXTRAS_AUR+=(stremio)
 want overskride  overskride                && EXTRAS_AUR+=(overskride)
 if (( ${#EXTRA_ON[@]} )); then
