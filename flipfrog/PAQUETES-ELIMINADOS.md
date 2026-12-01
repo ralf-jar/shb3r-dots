@@ -75,3 +75,13 @@ Quedaron de compilar paquetes del AUR y ningún paquete instalado las requería.
 Se fueron con él, porque solo él los usaba: `baloo` 6.31.0-2.1 y `baloo-widgets` 26.08.2-1.1 (indexador de archivos de KDE), `ripgrep-all` 0.10.10-3.1 (`rga`), `poppler-qt6`, `qt6-multimedia`, `qt6-multimedia-ffmpeg`, `qt6-speech`, `kdsoap`, `kdsoap-ws-discovery-client`, `libkexiv2`, `ebook-tools`, `convertlit`, `libtommath`, `media-player-info`, `plasma-activities` y librerías de KDE Frameworks 6.31.0 (`kio`, `kio-extras`, `kparts`, `kxmlgui`, `kcmutils`, `kirigami`, `knewstuff`, `kfilemetadata`, `solid`, `kservice`, `kiconthemes`, `karchive`, `kcodecs`, `sonnet`, `syndication`, `attica`, `kpackage`, `kuserfeedback`, `ktextwidgets`, `syntax-highlighting`, `kdnssd`, `kglobalaccel`, `kconfigwidgets`, `kidletime`, `kitemviews`, `kjobwidgets`, `kcompletion`, `kbookmarks`). 44 paquetes en total.
 
 `breeze-icons` se marcó como instalado explícitamente antes (`pacman -D --asexplicit`): se iba con Dolphin, pero Papirus toma de Breeze los íconos que no trae (`Inherits=breeze-dark` en Papirus-Dark).
+
+## 2026-11-30
+
+### Reemplazado
+
+| Paquete | Versión | Motivo | Reemplazo |
+|---|---|---|---|
+| `zapzap` | 7.5.1-1 | Cliente de WhatsApp (PyQt6 + WebEngine) | `zapfast-bin` (AUR, nativo en Rust/egui; colores del tema vía `themer/sync_zapfast.py`) |
+
+Se fueron con él, porque solo él los usaba: `python-pyqt6-webengine` 6.140.1-1, `python-pyqt6` 6.12.1-2, `python-pyqt6-sip` 13.13.1-1.1, `python-inflect` 7.5.0-2, `python-typeguard` 4.6.1-1. `qt6-wayland` se marcó antes como instalado explícitamente (`pacman -D --asexplicit`): se iba con ZapZap, pero lo usan las demás apps Qt (OpenRGB, Stremio). Quedan `~/.config/ZapZap/` y `~/.local/share/ZapZap/` con su sesión, por si se quiere volver.
