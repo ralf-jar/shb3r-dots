@@ -34,6 +34,8 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("systemd-run --user --quiet --unit=ff-steam-sync --on-active=1min --on-unit-active=3h python3 " .. home .. "/.config/flipfrog/scripts/steam/steam-icons-sync.py")
     -- name: Notificador de actualizaciones
     hl.exec_cmd("systemd-run --user --quiet --unit=ff-updates-chk --on-active=30s --on-unit-active=2h python3 " .. home .. "/.config/flipfrog/scripts/updates/updates-checker.py")
+    -- name: Aviso de poco espacio en disco
+    hl.exec_cmd("systemd-run --user --quiet --unit=ff-disk-check --on-active=2min --on-unit-active=1h python3 " .. home .. "/.config/flipfrog/scripts/disk/disk_space_check.py")
     -- Alarmas, ruteo del ecualizador y registro del firewall: un solo
     -- proceso (ff-core), un hilo por servicio. Ver core/ff_core.py.
     -- name: Servicios de fondo (alarmas, ecualizador, firewall)
