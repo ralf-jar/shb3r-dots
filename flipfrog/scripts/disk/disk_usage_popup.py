@@ -36,6 +36,8 @@ CACHE_FILE = os.path.expanduser("~/.cache/flipfrog-disk-usage.json")
 CACHE_MAX_AGE = 15 * 60
 ROOT = "/"
 FILE_MANAGER = "thunar"
+TRASH_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "Trash")
+TRASH_TIMEOUT = 300
 PKEXEC_DENIED = (126, 127)
 
 TREE_WIDTH = 880
@@ -62,6 +64,23 @@ def human_size(n):
 
 def _count_denied(node):
     return node[6] + sum(_count_denied(c) for c in node[5])
+
+
+def trash_usage():
+    """(tamaño, elementos) de la papelera del usuario."""
+    files_dir = os.path.join(TRASH_DIR, "files")
+    try:
+        count = len(os.listdir(files_dir))
+    except OSError:
+        return 0, 0
+    total = 0
+    for root, dirs, files in os.walk(files_dir):
+        for name in dirs + files:
+            try:
+                total += os.lstat(os.path.join(root, name)).st_blocks * 512
+            except OSError:
+                pass
+    return total, count
 
 
 def load_cache():
@@ -106,6 +125,10 @@ class DiskUsagePopup:
         self.open_btn.set_tooltip_text(t("disco", "abrir_thunar_tooltip"))
         self.open_btn.connect("clicked", lambda _b: self._open_selected())
         header.pack_end(self.open_btn, False, False, 0)
+        self.trash_btn = self._text_button("user-trash-symbolic", t("disco", "vaciar_papelera"))
+        self.trash_label = self.trash_btn.get_child().get_children()[1]
+        self.trash_btn.connect("clicked", lambda _b: self._confirm_empty_trash())
+        header.pack_end(self.trash_btn, False, False, 0)
         self.admin_btn = self._text_button("changes-allow-symbolic", t("disco", "escanear_admin"))
         self.admin_btn.set_tooltip_text(t("disco", "escanear_admin_tooltip"))
         self.admin_btn.connect("clicked", lambda _b: self.start_scan(True))
@@ -149,6 +172,7 @@ class DiskUsagePopup:
         self.window.connect("destroy", self._on_destroy)
         self.window.show_all()
         self._sync_open_btn()
+        self._refresh_trash()
 
         cached = load_cache()
         if cached:
@@ -411,6 +435,71 @@ class DiskUsagePopup:
         # Thunar abre debajo de esta superficie layer-shell -- cerrar para
         # que se vea (el escaneo queda en caché, ver load_cache()).
         self.window.destroy()
+
+    # ---- papelera ------------------------------------------------------------------
+
+    def _refresh_trash(self):
+        self.trash_btn.set_sensitive(False)
+
+        def worker():
+            size, count = trash_usage()
+            GLib.idle_add(self._apply_trash, size, count)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _apply_trash(self, size, count):
+        self.trash_size, self.trash_count = size, count
+        if count:
+            self.trash_label.set_text(t("disco", "vaciar_papelera_tam", size=human_size(size)))
+            self.trash_btn.set_tooltip_text(t("disco", "vaciar_papelera_tooltip", n=f"{count:,}"))
+        else:
+            self.trash_label.set_text(t("disco", "vaciar_papelera"))
+            self.trash_btn.set_tooltip_text(t("disco", "papelera_vacia"))
+        self.trash_btn.set_sensitive(count > 0)
+        return False
+
+    def _confirm_empty_trash(self):
+        dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.NONE,
+                                   text=t("disco", "vaciar_confirmar_titulo"))
+        dialog.format_secondary_text(t("disco", "vaciar_confirmar", n=f"{self.trash_count:,}",
+                                       size=human_size(self.trash_size)))
+        dialog.add_button(t("disco", "cancelar"), Gtk.ResponseType.CANCEL)
+        dialog.add_button(t("disco", "vaciar"), Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        prgname = GLib.get_prgname()
+        GLib.set_prgname("disk-usage-dialog")
+        self.window.hide()
+        response = dialog.run()
+        dialog.destroy()
+        GLib.set_prgname(prgname)
+        self.window.show()
+        if response == Gtk.ResponseType.OK:
+            self._empty_trash()
+
+    def _empty_trash(self):
+        self.trash_btn.set_sensitive(False)
+        self.trash_label.set_text(t("disco", "vaciando"))
+
+        def worker():
+            try:
+                ok = subprocess.run(["gio", "trash", "--empty"], timeout=TRASH_TIMEOUT,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+            except (OSError, subprocess.TimeoutExpired):
+                ok = False
+            GLib.idle_add(self._on_trash_emptied, ok)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_trash_emptied(self, ok):
+        self._refresh_trash()
+        self._update_footer()
+        if not ok:
+            self.status.set_text(t("disco", "error_vaciar"))
+        elif self.as_root:
+            self.status.set_text(t("disco", "papelera_vaciada"))
+        else:
+            self.start_scan(False)
+        return False
 
     # ---- pie / ciclo de vida -------------------------------------------------------
 
