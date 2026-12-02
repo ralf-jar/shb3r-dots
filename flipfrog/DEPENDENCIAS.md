@@ -63,7 +63,8 @@ Pedido explícito del usuario para que una instalación nueva quede lista para u
 | `brave-origin-bin` (*extra*, marcado por defecto) | Navegador (SUPER+B, `mimeapps.list`, búsqueda con "?" del launcher) |
 | `steam` (multilib, *extra*) | Juegos; los íconos de juegos los genera `steam/steam-icons-sync.py` |
 | `vesktop-bin` (*extra*) | Discord (autostart). `vesktop` sin `-bin` no está en los repos, solo en AUR |
-| `loupe` | Visor de imágenes predeterminado (`mimeapps.list`) |
+| `loupe` | Visor de imágenes de los formatos que PowerImage no abre (SVG, TIFF, AVIF...; `mimeapps.list`) |
+| PowerImage (binario de [sus publicaciones](https://github.com/ralf-jar/powerimage/releases), fuera de pacman) | Visor y editor predeterminado de PNG/JPEG/WebP/GIF/BMP (`mimeapps.list`); `install.sh` lo baja a `~/.local/bin/ff-powerimage`, solo x86_64 |
 | `bibata-cursor-theme-bin` (AUR) | Cursor que espera `uwsm/env` |
 | `millennium-bin` (AUR, *extra*) | Temas de Steam (`sync_millennium.py`) |
 | `zapfast-bin` (AUR, *extra*) | WhatsApp (autostart; colores del tema con `sync_zapfast.py`) |

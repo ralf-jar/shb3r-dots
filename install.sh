@@ -485,13 +485,36 @@ fi
 # Apps de la instalación base (pedido explícito del usuario); Brave y el
 # resto de apps van en los extras. Se salta si su comando ya existe.
 if [[ $EXTRAS_ONLY == 0 ]]; then  # ---- apps base (no en ff-extras)
-stage $W_APPS "Instalando loupe"
+stage $W_APPS "Instalando loupe y PowerImage"
 APPS_PACMAN=()
-# loupe: visor de imágenes predeterminado (mimeapps.list).
+# loupe: visor de los formatos que PowerImage no abre (SVG, TIFF, AVIF...).
 command -v loupe        >/dev/null || APPS_PACMAN+=(loupe)
 if [[ ${#APPS_PACMAN[@]} -gt 0 ]]; then
     pac "${APPS_PACMAN[@]}" \
         || warn "Falló la instalación de ${APPS_PACMAN[*]} -- reinténtalo con: sudo pacman -S ${APPS_PACMAN[*]}"
+fi
+
+# PowerImage: visor y editor predeterminado de PNG/JPEG/WebP/GIF/BMP
+# (mimeapps.list). Binario de la última publicación de su repo; su acceso
+# lo copia el bucle de flipfrog/desktop/ (X-Flipfrog-Requires=ff-powerimage).
+POWERIMAGE_URL="https://github.com/ralf-jar/powerimage/releases/latest/download/powerimage-linux-x86_64.tar.gz"
+[[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"
+if ! command -v ff-powerimage >/dev/null; then
+    if [[ $(uname -m) != x86_64 ]]; then
+        warn "PowerImage solo tiene binario para x86_64 -- las imágenes se abren con loupe"
+    else
+        LABEL="Descargando PowerImage"
+        pi_tmp="$(mktemp -d)"
+        if run curl -fsSL -o "$pi_tmp/powerimage.tar.gz" "$POWERIMAGE_URL" \
+            && run tar -xzf "$pi_tmp/powerimage.tar.gz" -C "$pi_tmp"; then
+            install -Dm755 "$pi_tmp/ff-powerimage" "$HOME/.local/bin/ff-powerimage"
+            install -Dm644 "$pi_tmp/powerimage.png" "$HOME/.local/share/icons/hicolor/128x128/apps/powerimage.png"
+            changed "$HOME/.local/bin/ff-powerimage" "PowerImage, visor y editor de imágenes"
+        else
+            warn "Falló la descarga de PowerImage -- las imágenes se abren con loupe"
+        fi
+        rm -rf "$pi_tmp"
+    fi
 fi
 
 # realesrgan / rar: acciones "Escalar imagen con IA" y "Comprimir a .rar" de Thunar (Thunar/uca.xml).

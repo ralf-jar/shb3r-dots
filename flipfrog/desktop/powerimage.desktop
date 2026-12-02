@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Power Image
+GenericName=Editor de imágenes
+GenericName[en]=Image editor
+Comment=Pega imágenes, dibuja, pon formas y texto, quita fondos
+Exec=@HOME@/.local/bin/ff-powerimage %f
+Icon=powerimage
+Terminal=false
+Categories=Graphics;2DGraphics;
+StartupWMClass=powerimage
+MimeType=image/png;image/jpeg;image/webp;image/gif;image/bmp;
+X-Flipfrog-Requires=ff-powerimage
