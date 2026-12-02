@@ -85,3 +85,13 @@ Se fueron con él, porque solo él los usaba: `baloo` 6.31.0-2.1 y `baloo-widget
 | `zapzap` | 7.5.1-1 | Cliente de WhatsApp (PyQt6 + WebEngine) | `zapfast-bin` (AUR, nativo en Rust/egui; colores del tema vía `themer/sync_zapfast.py`) |
 
 Se fueron con él, porque solo él los usaba: `python-pyqt6-webengine` 6.140.1-1, `python-pyqt6` 6.12.1-2, `python-pyqt6-sip` 13.13.1-1.1, `python-inflect` 7.5.0-2, `python-typeguard` 4.6.1-1. `qt6-wayland` se marcó antes como instalado explícitamente (`pacman -D --asexplicit`): se iba con ZapZap, pero lo usan las demás apps Qt (OpenRGB, Stremio). Quedan `~/.config/ZapZap/` y `~/.local/share/ZapZap/` con su sesión, por si se quiere volver.
+
+## 2026-12-01
+
+### Reemplazado
+
+| Paquete | Versión | Motivo | Reemplazo |
+|---|---|---|---|
+| `loupe` | 51.2-1.1 | Visor de imágenes de GNOME (predeterminado de `mimeapps.list`) | PowerImage (editor/visor propio en Rust, fuera de este repo; solo en esta máquina): abre png/jpeg/webp/gif/bmp en modo visor |
+
+Se fueron con él, porque solo él los usaba: `libgweather-4` 4.6.0-1.1, `gweather-locations` 2026.2-1.1, `geocode-glib` 3.26.4-6.1 (nada del repo usa clima ni geolocalización). Los formatos que solo abría Loupe (SVG, TIFF, ICO, JPEG 2000, QOI…) siguen apuntando a `org.gnome.Loupe.desktop` en `mimeapps.list` y ahora caen al siguiente programa que los soporte. `install.sh` todavía instala `loupe` para quien use los dots.
