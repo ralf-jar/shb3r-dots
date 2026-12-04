@@ -12,7 +12,6 @@
   {"modulo": "actualizaciones", "codigo": "tooltip_copiar", "texto": "Copiar comando de actualización ({cmd})"},
   {"modulo": "actualizaciones", "codigo": "una_actualizacion", "texto": "Actualización disponible"},
   {"modulo": "alarmas", "codigo": "agregar_tooltip", "texto": "Agregar alarma"},
-  {"modulo": "alarmas", "codigo": "borrar_confirm", "texto": "¿Seguro?"},
   {"modulo": "alarmas", "codigo": "borrar_tooltip", "texto": "Borrar alarma"},
   {"modulo": "alarmas", "codigo": "cancelar", "texto": "Cancelar"},
   {"modulo": "alarmas", "codigo": "dia_dom", "texto": "D"},
