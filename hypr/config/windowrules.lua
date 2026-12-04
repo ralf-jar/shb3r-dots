@@ -212,6 +212,14 @@ hl.layer_rule({
     no_anim = true
 })
 
+-- Selección de slurp (capturas de región con hyprshot, SUPER+S): sin el fade
+-- de salida. grim captura en cuanto se suelta el mouse y alcanzaba a salir el
+-- borde negro de la selección en la orilla de la imagen.
+hl.layer_rule({
+    match = { namespace = "^selection$" },
+    no_anim = true
+})
+
 -- Dashboard (SUPER+plus, flipfrog/scripts/dashboard.py -- namespace real vía
 -- GtkLayerShell.set_namespace, ver build_layer_window en waybar_lib.py):
 -- blur real detrás del panel, pedido explícito del usuario (/design
