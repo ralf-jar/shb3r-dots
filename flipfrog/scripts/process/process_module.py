@@ -48,7 +48,7 @@ sys.path.insert(0, SCRIPT_DIR)
 import system_stats
 
 sys.path.insert(0, os.path.join(SCRIPT_DIR, ".."))
-from waybar_lib import load_module_css, svg_icon_image, _icon_text_button
+from waybar_lib import load_module_css, svg_icon_image, _icon_text_button, confirm_button
 from i18n import t
 
 sys.path.insert(0, os.path.join(SCRIPT_DIR, "..", "toggles"))
@@ -76,6 +76,7 @@ class ProcessTab:
     def __init__(self, container):
         self._icon_cache = {}
         self._expanded = set()
+        self._close_armed = {}
         self._timeout_id = None
         self.sort_key = "mem_mb"
 
@@ -332,7 +333,9 @@ class ProcessTab:
         close_btn.set_tooltip_text(
             t("procesos", "cerrar_app_tooltip") if len(pids) == 1
             else t("procesos", "cerrar_instancias_tooltip", n=len(pids)))
-        close_btn.connect("clicked", self._on_close_clicked, pids, name)
+        if pids:
+            # La lista se rearma cada 2.5 s: el armado vive en _close_armed.
+            confirm_button(close_btn, lambda: self._close_pids(pids), self._close_armed, tuple(sorted(pids)))
         return close_btn
 
     # ---- Fila (grupo con varias instancias -- desplegable) -------------
@@ -458,39 +461,13 @@ class ProcessTab:
 
     # ---- Cerrar proceso (con confirmación) -----------------------------
 
-    def _on_close_clicked(self, btn, pids, name):
-        win = btn.get_toplevel()
-        if len(pids) == 1:
-            text = t("procesos", "confirmar_cerrar", name=name)
-            secondary = t("procesos", "pid_prefix", pid=pids[0])
-        else:
-            text = t("procesos", "confirmar_cerrar_instancias", n=len(pids), name=name)
-            secondary = t("procesos", "pids_lista", pids=", ".join(str(p) for p in pids))
-        dialog = Gtk.MessageDialog(
-            transient_for=win, flags=0, message_type=Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.YES_NO, text=text,
-        )
-        dialog.format_secondary_text(secondary)
-
-        # Mismo workaround de layer-shell que theme-editor.py -- ver
-        # CLAUDE.md "Editor de temas".
-        original_prgname = GLib.get_prgname()
-        GLib.set_prgname("process-close-dialog")
-        dialog.show_all()
-        GLib.set_prgname(original_prgname)
-
-        win.hide()
-        response = dialog.run()
-        dialog.destroy()
-        win.show()
-
-        if response == Gtk.ResponseType.YES:
-            for pid in pids:
-                try:
-                    psutil.Process(pid).terminate()
-                except (psutil.NoSuchProcess, psutil.AccessDenied):
-                    pass
-            GLib.timeout_add(400, self._refresh_once)
+    def _close_pids(self, pids):
+        for pid in pids:
+            try:
+                psutil.Process(pid).terminate()
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+        GLib.timeout_add(400, self._refresh_once)
 
     def _refresh_once(self):
         self.refresh()

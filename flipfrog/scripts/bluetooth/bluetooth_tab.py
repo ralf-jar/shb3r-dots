@@ -19,6 +19,7 @@ import bluetooth_usage
 sys.path.insert(0, os.path.join(SCRIPT_DIR, ".."))
 from waybar_lib import (
     load_module_css, svg_icon_image, sync_toggle_label_active, wrap_toggle_row, _icon_text_button,
+    confirm_button,
 )
 from i18n import t
 
@@ -37,6 +38,7 @@ BACKGROUND_REFRESH_MS = 4000
 class BluetoothTab:
     def __init__(self, container):
         self._icon_cache = {}
+        self._forget_armed = {}
         self._busy = False
         self._refresh_in_flight = False
         self._timeout_id = None
@@ -379,7 +381,9 @@ class BluetoothTab:
             forget_btn = Gtk.Button()
             forget_btn.add(Gtk.Image.new_from_icon_name("user-trash-symbolic", Gtk.IconSize.SMALL_TOOLBAR))
             forget_btn.set_tooltip_text(t("bluetooth", "forget_tooltip"))
-            forget_btn.connect("clicked", self._on_forget_clicked, device["mac"], device["name"])
+            # El poll de 4 s rearma la lista: el armado vive en _forget_armed.
+            confirm_button(forget_btn, lambda m=device["mac"], n=device["name"]: self._forget(m, n),
+                           self._forget_armed, device["mac"])
             forget_btn.get_style_context().add_class("bluetooth-forget-btn")
             row.pack_start(forget_btn, False, False, 0)
         else:
@@ -469,48 +473,27 @@ class BluetoothTab:
             lambda ok, msg: self.set_status("" if ok else t("bluetooth", "error", msg=msg)[:120]),
         )
 
-    def _on_forget_clicked(self, btn, mac, name):
-        win = btn.get_toplevel()
-        dialog = Gtk.MessageDialog(
-            transient_for=win, flags=0, message_type=Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.YES_NO, text=t("bluetooth", "forget_confirm_title", name=name),
-        )
-        dialog.format_secondary_text(mac)
+    def _forget(self, mac, name):
+        write_autoconnect = mac in self._autoconnect_macs
+        if write_autoconnect:
+            self._autoconnect_macs.discard(mac)
 
-        # Mismo workaround de layer-shell que ProcessTab._on_close_clicked:
-        # la ventana del dashboard es Layer.TOP a pantalla completa y se
-        # come los clicks del diálogo si no se oculta antes de dialog.run().
-        original_prgname = GLib.get_prgname()
-        GLib.set_prgname("bluetooth-forget-dialog")
-        dialog.show_all()
-        GLib.set_prgname(original_prgname)
-
-        win.hide()
-        response = dialog.run()
-        dialog.destroy()
-        win.show()
-
-        if response == Gtk.ResponseType.YES:
-            write_autoconnect = mac in self._autoconnect_macs
+        def forget():
+            # Sin esto, un MAC olvidado seguiría en
+            # bluetooth-autoconnect.json -- bluetooth_autoconnect.py
+            # llamaría connect contra un dispositivo que ya no está
+            # emparejado en cada inicio de sesión. La escritura del
+            # archivo va acá adentro (hilo de _run_action), no en el
+            # click, para no bloquear el hilo de GTK con I/O.
             if write_autoconnect:
-                self._autoconnect_macs.discard(mac)
+                bluetooth_actions.set_autoconnect(self._autoconnect_delay, self._autoconnect_macs)
+            return bluetooth_actions.remove(mac)
 
-            def forget():
-                # Sin esto, un MAC olvidado seguiría en
-                # bluetooth-autoconnect.json -- bluetooth_autoconnect.py
-                # llamaría connect contra un dispositivo que ya no está
-                # emparejado en cada inicio de sesión. La escritura del
-                # archivo va acá adentro (hilo de _run_action), no en el
-                # click, para no bloquear el hilo de GTK con I/O.
-                if write_autoconnect:
-                    bluetooth_actions.set_autoconnect(self._autoconnect_delay, self._autoconnect_macs)
-                return bluetooth_actions.remove(mac)
-
-            self._run_action(
-                forget,
-                t("bluetooth", "forgetting", name=name),
-                lambda ok, msg: self.set_status("" if ok else t("bluetooth", "error", msg=msg)[:120]),
-            )
+        self._run_action(
+            forget,
+            t("bluetooth", "forgetting", name=name),
+            lambda ok, msg: self.set_status("" if ok else t("bluetooth", "error", msg=msg)[:120]),
+        )
 
     # ---- Ícono (async, cacheado por MAC) --------------------------------
 

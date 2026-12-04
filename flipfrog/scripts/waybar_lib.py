@@ -163,6 +163,66 @@ def build_switch_row(row, icon, label_text, active, on_toggle):
     return wrapper, switch, handler_id
 
 
+CONFIRM_ICON = "object-select-symbolic"
+CONFIRM_TIMEOUT_MS = 3000
+
+
+def confirm_button(btn, action, state=None, key=None):
+    """Confirmación en el mismo botón (en vez de un Gtk.MessageDialog):
+    el primer clic cambia su ícono por una palomita (clase
+    `confirm-armed`) durante CONFIRM_TIMEOUT_MS; el segundo corre
+    `action()`. Para listas que se rearman solas mientras está armado
+    (Procesos, Bluetooth), `state` (dict) + `key` guardan hasta cuándo
+    sigue armado, y el botón nuevo de esa misma fila sale ya armado."""
+    image = btn.get_image() or btn.get_child()
+    icon_name, icon_size = image.get_icon_name()
+    timer = [0]
+
+    def set_armed(armed, ms=CONFIRM_TIMEOUT_MS):
+        if timer[0]:
+            GLib.source_remove(timer[0])
+            timer[0] = 0
+        btn._confirm_armed = armed
+        image.set_from_icon_name(CONFIRM_ICON if armed else icon_name, icon_size)
+        ctx = btn.get_style_context()
+        (ctx.add_class if armed else ctx.remove_class)("confirm-armed")
+        if state is not None:
+            if armed:
+                state[key] = time.monotonic() + ms / 1000
+            else:
+                state.pop(key, None)
+        if armed:
+            timer[0] = GLib.timeout_add(max(ms, 1), on_timeout)
+
+    def on_timeout():
+        timer[0] = 0
+        set_armed(False)
+        return False
+
+    def on_clicked(_b):
+        if getattr(btn, "_confirm_armed", False):
+            set_armed(False)
+            action()
+        else:
+            set_armed(True)
+
+    def on_destroy(_b):
+        # La fila se rearmó: el estado lo conserva `state`, no este botón.
+        if timer[0]:
+            GLib.source_remove(timer[0])
+            timer[0] = 0
+
+    btn.connect("clicked", on_clicked)
+    btn.connect("destroy", on_destroy)
+    if state is not None:
+        left = state.get(key, 0) - time.monotonic()
+        if left > 0:
+            set_armed(True, int(left * 1000))
+        else:
+            state.pop(key, None)
+    return btn
+
+
 GROUP_LOCKS = [
     "/tmp/volume-simple.pid",
     "/tmp/volume-mixer.pid",

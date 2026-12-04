@@ -35,7 +35,7 @@ GLib.set_prgname("flipfrog-theme-gallery")  # = APP_ID (app_id de Wayland)
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 sys.path.insert(0, os.path.dirname(SCRIPT_DIR))
-from waybar_lib import kill_existing, kill_group, load_module_css, svg_icon_image
+from waybar_lib import kill_existing, kill_group, load_module_css, svg_icon_image, confirm_button
 import common
 from i18n import t
 import theme_module as tm
@@ -509,7 +509,7 @@ class ThemeGallery:
         delete_btn.set_image(Gtk.Image.new_from_icon_name("user-trash-symbolic", Gtk.IconSize.MENU))
         delete_btn.set_always_show_image(True)
         delete_btn.set_tooltip_text(t("temas", "tooltip_eliminar_tema"))
-        delete_btn.connect("clicked", self._on_delete_clicked, fname)
+        confirm_button(delete_btn, lambda: self._delete_theme(fname))
         fixed.put(delete_btn, inset, inset)
 
         fav_btn = Gtk.Button(label="★")
@@ -577,24 +577,8 @@ class ThemeGallery:
         if self.filter == "fav":
             self._layout()
 
-    def _on_delete_clicked(self, _btn, fname):
+    def _delete_theme(self, fname):
         name = fname[: -len(".theme")]
-        dialog = Gtk.MessageDialog(
-            transient_for=self.window, flags=0, message_type=Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.YES_NO, text=t("temas", "confirmar_eliminar_tema", name=name),
-        )
-        dialog.format_secondary_text(t("temas", "confirmar_eliminar_tema_secundario"))
-        # Mismo prgname que el dashboard: matchea la regla float de
-        # .*dialog.* en windowrules.lua.
-        original_prgname = GLib.get_prgname()
-        GLib.set_prgname("theme-delete-dialog")
-        dialog.show_all()
-        GLib.set_prgname(original_prgname)
-        response = dialog.run()
-        dialog.destroy()
-        if response != Gtk.ResponseType.YES:
-            return
-
         try:
             os.remove(os.path.join(tm.THEMES_DIR, fname))
         except FileNotFoundError:

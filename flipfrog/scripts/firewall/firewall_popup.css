@@ -136,6 +136,9 @@ entry {
 .firewall-delete-btn:hover {
     color: @myforegroundhover;
 }
+.firewall-delete-btn.confirm-armed {
+    color: @myforegroundhover;
+}
 
 /* Subtítulo + línea de "Agregar regla" (firewall_popup.py) -- mismo
    patrón que #theme-title-row/#menu-editor-title-row -- reemplaza la
