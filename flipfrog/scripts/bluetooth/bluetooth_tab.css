@@ -146,3 +146,6 @@
 .bluetooth-forget-btn:hover {
     color: @myforegroundhover;
 }
+.bluetooth-forget-btn.confirm-armed {
+    color: @myforegroundhover;
+}

@@ -229,6 +229,11 @@
 .tg-fav.active {
     opacity: 1;
 }
+/* Armado para confirmar el borrado: visible aunque el mouse salga. */
+.tg-badge.confirm-armed {
+    opacity: 1;
+    color: @myforegroundhover;
+}
 
 .tg-fav label {
     color: alpha(#ffffff, 0.6);

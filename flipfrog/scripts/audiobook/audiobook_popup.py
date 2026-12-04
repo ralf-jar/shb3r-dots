@@ -22,7 +22,7 @@ from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango, PangoCairo
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(SCRIPT_DIR))
-from waybar_lib import kill_group, kill_existing, build_layer_window, position_fixed_top, after_open_animation
+from waybar_lib import kill_group, kill_existing, build_layer_window, position_fixed_top, after_open_animation, confirm_button
 from common import theme_color_rgba
 from i18n import t
 import audiobook_ipc
@@ -409,7 +409,7 @@ class AudiobookPopup:
         status_label.get_style_context().add_class("ab-card-status")
         footer.pack_start(status_label, True, True, 0)
         trash = _icon_button("user-trash-symbolic", t("audiolibros", "eliminar"))
-        trash.connect("clicked", lambda _b: self._confirm_delete(book["id"], book["title"]))
+        confirm_button(trash, lambda: self._delete_book(book["id"]))
         footer.pack_end(trash, False, False, 0)
         card.pack_start(footer, False, False, 0)
         return card
@@ -505,9 +505,12 @@ class AudiobookPopup:
         dialog.destroy()
         self.window.show()
         if response == Gtk.ResponseType.YES:
-            def after():
-                GLib.idle_add(self._after_delete, book_id)
-            self.command("delete_book", then=after, id=book_id)
+            self._delete_book(book_id)
+
+    def _delete_book(self, book_id):
+        def after():
+            GLib.idle_add(self._after_delete, book_id)
+        self.command("delete_book", then=after, id=book_id)
 
     def _after_delete(self, book_id):
         if book_id == self.book_id:

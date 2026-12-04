@@ -113,6 +113,10 @@
 .process-close-btn:hover {
     color: @myforegroundhover;
 }
+/* Armado para confirmar (waybar_lib.confirm_button): palomita en acento. */
+.process-close-btn.confirm-armed {
+    color: @myforegroundhover;
+}
 
 #process-sort-row {
     margin: 0 4px 8px 4px;

@@ -267,6 +267,9 @@ flowboxchild:hover {
 .ab-speed-btn:hover {
     color: @myforegroundhover;
 }
+.ab-icon-btn.confirm-armed {
+    color: @myforegroundhover;
+}
 
 .ab-round-btn {
     border-radius: 50%;

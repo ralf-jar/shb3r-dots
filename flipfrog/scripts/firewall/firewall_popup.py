@@ -20,7 +20,7 @@ import ufw_actions
 from waybar_lib import (
     kill_group, kill_existing, build_layer_window, position_fixed_top,
     svg_icon_image, load_module_css, sync_toggle_label_active, wrap_toggle_row,
-    _icon_text_button,
+    _icon_text_button, confirm_button,
 )
 from i18n import t
 
@@ -45,6 +45,7 @@ DIRECTION_OPTIONS = [("in", t("red", "direction_in")), ("out", t("red", "directi
 
 class FirewallPopup:
     def __init__(self):
+        self._delete_armed = {}
         self.window, container = build_layer_window("firewall-popup", CSS_FILE)
         container.set_name("firewall-container")
         position_fixed_top(container, margin=60)
@@ -166,7 +167,7 @@ class FirewallPopup:
         del_btn.add(Gtk.Image.new_from_icon_name("window-close-symbolic", Gtk.IconSize.SMALL_TOOLBAR))
         del_btn.get_style_context().add_class("firewall-delete-btn")
         del_btn.set_tooltip_text(t("red", "delete_rule_tooltip"))
-        del_btn.connect("clicked", self._on_delete_clicked, rule, text)
+        confirm_button(del_btn, lambda: self._delete_rule(rule), self._delete_armed, (rule["index"], text))
         row.pack_start(del_btn, False, False, 0)
 
         wrap = Gtk.ListBoxRow()
@@ -332,29 +333,11 @@ class FirewallPopup:
         else:
             self.form_status.set_text(t("red", "error", msg=msg)[:120])
 
-    def _on_delete_clicked(self, btn, rule, text):
-        win = btn.get_toplevel()
-        dialog = Gtk.MessageDialog(
-            transient_for=win, flags=0, message_type=Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.YES_NO, text=t("red", "delete_rule_confirm"),
+    def _delete_rule(self, rule):
+        self._run_action(
+            lambda: ufw_actions.delete_rule(rule["index"]),
+            lambda ok, msg: None if ok else self._show_error(msg),
         )
-        dialog.format_secondary_text(text)
-
-        original_prgname = GLib.get_prgname()
-        GLib.set_prgname("firewall-delete-dialog")
-        dialog.show_all()
-        GLib.set_prgname(original_prgname)
-
-        win.hide()
-        response = dialog.run()
-        dialog.destroy()
-        win.show()
-
-        if response == Gtk.ResponseType.YES:
-            self._run_action(
-                lambda: ufw_actions.delete_rule(rule["index"]),
-                lambda ok, msg: None if ok else self._show_error(msg),
-            )
 
     def _show_error(self, msg):
         self.form_status.set_text(t("red", "error", msg=msg)[:120])
