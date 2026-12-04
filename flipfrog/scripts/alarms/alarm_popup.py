@@ -161,7 +161,12 @@ class AlarmPopup:
         box.pack_start(edit_btn, False, False, 0)
 
         delete_btn = Gtk.Button()
-        delete_btn.add(Gtk.Image.new_from_icon_name("user-trash-symbolic", Gtk.IconSize.SMALL_TOOLBAR))
+        delete_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        delete_box.pack_start(Gtk.Image.new_from_icon_name("user-trash-symbolic", Gtk.IconSize.SMALL_TOOLBAR), False, False, 0)
+        delete_btn._confirm_label = Gtk.Label(label=t("alarmas", "borrar_confirm"))
+        delete_btn._confirm_label.set_no_show_all(True)
+        delete_box.pack_start(delete_btn._confirm_label, False, False, 0)
+        delete_btn.add(delete_box)
         delete_btn.set_tooltip_text(t("alarmas", "borrar_tooltip"))
         delete_btn.get_style_context().add_class("alarm-delete-btn")
         delete_btn.connect("clicked", self._on_delete_clicked, alarm["id"])
@@ -185,28 +190,26 @@ class AlarmPopup:
         return False
 
     def _on_delete_clicked(self, btn, alarm_id):
-        win = btn.get_toplevel()
-        dialog = Gtk.MessageDialog(
-            transient_for=win, flags=0, message_type=Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.YES_NO, text=t("alarmas", "borrar_confirm"),
-        )
-        # Workaround de layer-shell (ver bluetooth_tab.py/CLAUDE.md): la
-        # ventana es Layer.TOP a pantalla completa y se come los clicks
-        # del diálogo si no se oculta antes de dialog.run().
-        original_prgname = GLib.get_prgname()
-        GLib.set_prgname("alarm-delete-dialog")
-        dialog.show_all()
-        GLib.set_prgname(original_prgname)
-
-        win.hide()
-        response = dialog.run()
-        dialog.destroy()
-        win.show()
-
-        if response == Gtk.ResponseType.YES:
+        """Primer clic arma el botón ("¿Borrar?") durante 3 s; el segundo
+        borra. Mismo criterio que "Detener" del panel de Minecraft."""
+        if getattr(btn, "_armed", False):
+            btn._armed = False
             alarms = [a for a in alarms_store.load_alarms() if a["id"] != alarm_id]
             alarms_store.save_alarms(alarms)
             self._refresh_list()
+            return
+
+        btn._armed = True
+        btn._confirm_label.show()
+        btn.get_style_context().add_class("armed")
+
+        def disarm():
+            if getattr(btn, "_armed", False):
+                btn._armed = False
+                btn._confirm_label.hide()
+                btn.get_style_context().remove_class("armed")
+            return False
+        GLib.timeout_add(3000, disarm)
 
     # ---- Página editor --------------------------------------------------
 

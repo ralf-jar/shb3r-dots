@@ -65,6 +65,13 @@ window {
 .alarm-delete-btn:hover {
     color: @myforegroundhover;
 }
+.alarm-delete-btn.armed {
+    background-color: @myborders2;
+    padding: 4px 8px;
+}
+.alarm-delete-btn.armed label {
+    font-weight: 800;
+}
 
 /* Botón "+ Agregar alarma" -- pastilla de ancho completo (a diferencia
    de .apply-btn chico de themer/components.css, este SÍ necesita leerse
