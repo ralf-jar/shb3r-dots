@@ -65,12 +65,8 @@ window {
 .alarm-delete-btn:hover {
     color: @myforegroundhover;
 }
-.alarm-delete-btn.armed {
-    background-color: @myborders2;
-    padding: 4px 8px;
-}
-.alarm-delete-btn.armed label {
-    font-weight: 800;
+.alarm-delete-btn.confirm-armed {
+    color: @myforegroundhover;
 }
 
 /* Botón "+ Agregar alarma" -- pastilla de ancho completo (a diferencia
