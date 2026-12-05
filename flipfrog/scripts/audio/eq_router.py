@@ -82,6 +82,12 @@ def _disconnect_eq_output_links():
 
 
 def route_to(hw_sink_name):
+    # El default pasa al EQ ANTES de mover su salida: con
+    # follow-default-target, WirePlumber mueve los streams conectados al
+    # default anterior; la salida del EQ no puede seguirlo (sería un
+    # lazo) y caía en otra salida, revirtiendo la que se acababa de elegir.
+    subprocess.run(["pactl", "set-default-sink", eq_pw.EQ_INPUT_NAME], capture_output=True, timeout=5)
+
     # Fija el target del stream del EQ en WirePlumber; un pw-link a mano
     # no lo cambia y WirePlumber vuelve a enlazar el stream a su propia
     # elección cada vez que reescanea.
@@ -98,7 +104,6 @@ def route_to(hw_sink_name):
                 ["pw-link", f"{eq_pw.EQ_OUTPUT_NAME}:output_{ch}", f"{hw_sink_name}:playback_{ch}"],
                 capture_output=True, timeout=5,
             )
-    subprocess.run(["pactl", "set-default-sink", eq_pw.EQ_INPUT_NAME], capture_output=True, timeout=5)
     _move_streams_to_eq(eq_output_index)
 
     # Preajuste por dispositivo (pestaña "Sonido", "Guardar para este
@@ -120,10 +125,11 @@ def run(stop):
 
     eq_actions.apply_saved_gains()
 
-    last_hw_sink = None
+    # Sin recordar la última salida: elegir la misma otra vez (o volver
+    # a ella tras una caída de Bluetooth) dejaba el default directo al
+    # hardware, sin EQ.
     while not stop.is_set():
         current = _default_sink_name()
-        if current and current != eq_pw.EQ_INPUT_NAME and current != last_hw_sink:
+        if current and current != eq_pw.EQ_INPUT_NAME:
             route_to(current)
-            last_hw_sink = current
         stop.wait(POLL_SECONDS)
