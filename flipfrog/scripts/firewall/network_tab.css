@@ -240,3 +240,20 @@
 .network-wifi-confirm-btn:hover{
     color: @myforegroundhover;
 }
+/* Botón de ocultar/mostrar red (ojo), solo ícono. */
+.network-wifi-hide-btn {
+    background-color: transparent;
+    border: none;
+    min-width: 0;
+    min-height: 0;
+    padding: 2px 4px;
+}
+.network-wifi-hide-btn:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.network-wifi-row-hidden .network-wifi-name,
+.network-wifi-row-hidden .network-wifi-signal-icon {
+    opacity: 0.45;
+}

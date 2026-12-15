@@ -5,9 +5,34 @@ dashboard -- todo vía `nmcli`, sin privilegios (mismo criterio que
 network_info.py). wifi_actions.py hace los cambios.
 """
 
+import os
 import subprocess
 
 TIMEOUT = 4
+
+# Redes ocultas de la lista, un SSID por línea (editable a mano). Una
+# red oculta con perfil guardado además no se conecta sola.
+HIDDEN_FILE = os.path.join(
+    os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", "waybar", "wifi-hidden.txt")
+HIDDEN_HEADER = (
+    "# Redes Wifi ocultas en la pestaña \"Red\" del panel, un nombre (SSID) por línea.\n"
+    "# Las que tengan contraseña guardada tampoco se conectan solas.\n"
+    "# Al quitar una a mano vuelve a la lista, pero la conexión automática\n"
+    "# solo regresa al mostrarla desde el panel (o con nmcli).\n"
+)
+
+
+def load_hidden():
+    try:
+        with open(HIDDEN_FILE, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return set()
+    return {l.strip() for l in lines if l.strip() and not l.lstrip().startswith("#")}
+
+
+def _unescape(value):
+    return value.replace("\\:", ":").replace("\\\\", "\\")
 
 
 def wifi_device():
@@ -40,6 +65,11 @@ def radio_enabled():
 def saved_networks():
     """{ssid: uuid} de los perfiles Wifi que NetworkManager ya tiene
     guardados (con su contraseña)."""
+    return {ssid: uuid for ssid, uuid, _auto in saved_profiles()}
+
+
+def saved_profiles():
+    """[(ssid, uuid, autoconnect)] de los perfiles Wifi guardados."""
     try:
         r = subprocess.run(
             ["nmcli", "-t", "-f", "UUID,TYPE", "connection", "show"],
@@ -48,17 +78,34 @@ def saved_networks():
         uuids = [l.split(":")[0] for l in r.stdout.splitlines()
                  if l.endswith(":802-11-wireless")]
         if not uuids:
-            return {}
+            return []
         r = subprocess.run(
-            ["nmcli", "-g", "802-11-wireless.ssid", "connection", "show", *uuids],
+            ["nmcli", "-g", "802-11-wireless.ssid,connection.autoconnect",
+             "connection", "show", *uuids],
             capture_output=True, text=True, timeout=TIMEOUT,
         )
     except (subprocess.TimeoutExpired, FileNotFoundError):
-        return {}
-    ssids = [l for l in r.stdout.splitlines() if l]
-    if len(ssids) != len(uuids):
-        return {}
-    return dict(zip(ssids, uuids))
+        return []
+    # Un campo por línea, un bloque por perfil separado por línea vacía.
+    blocks = [b.split("\n") for b in r.stdout.strip().split("\n\n")]
+    if len(blocks) != len(uuids) or any(len(b) != 2 for b in blocks):
+        return []
+    return [(_unescape(ssid), uuid, auto == "yes")
+            for (ssid, auto), uuid in zip(blocks, uuids)]
+
+
+def _sync_hidden_autoconnect(profiles, hidden):
+    """Una red agregada a mano al archivo de ocultas también deja de
+    conectarse sola, sin tener que pasar por el panel."""
+    for ssid, uuid, auto in profiles:
+        if auto and ssid in hidden:
+            try:
+                subprocess.run(
+                    ["nmcli", "connection", "modify", uuid, "connection.autoconnect", "no"],
+                    capture_output=True, timeout=TIMEOUT,
+                )
+            except subprocess.TimeoutExpired:
+                pass
 
 
 def list_networks():
@@ -76,7 +123,10 @@ def list_networks():
     except (subprocess.TimeoutExpired, FileNotFoundError):
         return []
 
-    saved = saved_networks()
+    profiles = saved_profiles()
+    hidden = load_hidden()
+    _sync_hidden_autoconnect(profiles, hidden)
+    saved = {ssid: uuid for ssid, uuid, _auto in profiles}
     by_ssid = {}
     for line in result.stdout.splitlines():
         parts = line.split(":")
@@ -99,5 +149,6 @@ def list_networks():
                 "secured": bool(security),
                 "connected": in_use == "*",
                 "saved": saved.get(ssid),
+                "hidden": ssid in hidden,
             }
     return sorted(by_ssid.values(), key=lambda e: (not e["connected"], -e["signal"]))

@@ -24,6 +24,7 @@
 /waybar/bluetooth-autoconnect.json
 /waybar/bluetooth-usage.json
 /waybar/firewall-log.jsonl
+/waybar/wifi-hidden.txt
 /waybar/network-usage.json
 # archivo sin ninguna referencia real en el repo (revisar antes de borrar):
 /waybar/power_menu.xml
