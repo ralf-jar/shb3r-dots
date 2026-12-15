@@ -434,19 +434,23 @@ class NetworkTab:
         self.wifi_scan_btn.set_sensitive(not busy)
         self.wifi_list.set_sensitive(not busy)
 
-    def _run_wifi_action(self, fn, busy_text):
+    def _run_wifi_action(self, fn, busy_text, ask_password_for=None):
         self._set_wifi_busy(True)
         self.set_wifi_status(busy_text)
 
         def worker():
             ok, msg = fn()
-            GLib.idle_add(self._finish_wifi_action, ok, msg)
+            GLib.idle_add(self._finish_wifi_action, ok, msg, ask_password_for)
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _finish_wifi_action(self, ok, msg):
+    def _finish_wifi_action(self, ok, msg, ask_password_for=None):
         self._set_wifi_busy(False)
         self.set_wifi_status("" if ok else t("red", "error", msg=msg)[:120])
+        # Perfil guardado que no conectó (contraseña cambiada en el
+        # hotspot, por ejemplo): se pide la contraseña nueva.
+        if not ok and ask_password_for:
+            self._wifi_password_ssid = ask_password_for
         self._refresh_wifi()
         return False  # GLib.idle_add: correr una sola vez
 
@@ -621,6 +625,12 @@ class NetworkTab:
         ssid = entry["ssid"]
         if not state:
             self._run_wifi_action(wifi_actions.disconnect, t("red", "wifi_disconnecting", ssid=ssid))
+            return False
+
+        if entry.get("saved"):
+            self._run_wifi_action(
+                lambda: wifi_actions.connect_saved(entry["saved"]),
+                t("red", "wifi_connecting", ssid=ssid), ask_password_for=ssid)
             return False
 
         if entry["secured"]:
