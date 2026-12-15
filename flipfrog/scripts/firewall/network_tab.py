@@ -474,7 +474,9 @@ class NetworkTab:
             WIFI_BACKGROUND_REFRESH_MS, self._on_wifi_background_tick)
 
     def _on_wifi_background_tick(self):
-        if not self._wifi_busy:
+        # Con el campo de contraseña abierto, rearmar la lista lo
+        # borraba a medio escribir.
+        if not self._wifi_busy and self._wifi_password_ssid is None:
             self._refresh_wifi()
         self._schedule_wifi_background_refresh()
         return False  # se reprograma a sí mismo
