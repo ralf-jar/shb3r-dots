@@ -37,6 +37,30 @@ def radio_enabled():
     return result.stdout.strip() == "enabled"
 
 
+def saved_networks():
+    """{ssid: uuid} de los perfiles Wifi que NetworkManager ya tiene
+    guardados (con su contraseña)."""
+    try:
+        r = subprocess.run(
+            ["nmcli", "-t", "-f", "UUID,TYPE", "connection", "show"],
+            capture_output=True, text=True, timeout=TIMEOUT,
+        )
+        uuids = [l.split(":")[0] for l in r.stdout.splitlines()
+                 if l.endswith(":802-11-wireless")]
+        if not uuids:
+            return {}
+        r = subprocess.run(
+            ["nmcli", "-g", "802-11-wireless.ssid", "connection", "show", *uuids],
+            capture_output=True, text=True, timeout=TIMEOUT,
+        )
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return {}
+    ssids = [l for l in r.stdout.splitlines() if l]
+    if len(ssids) != len(uuids):
+        return {}
+    return dict(zip(ssids, uuids))
+
+
 def list_networks():
     """Una entrada por SSID (la señal más fuerte si se repite, ej. mesh).
     Redes abiertas (sin SECURITY) quedan afuera por completo -- pedido
@@ -52,6 +76,7 @@ def list_networks():
     except (subprocess.TimeoutExpired, FileNotFoundError):
         return []
 
+    saved = saved_networks()
     by_ssid = {}
     for line in result.stdout.splitlines():
         parts = line.split(":")
@@ -73,5 +98,6 @@ def list_networks():
                 "signal": signal,
                 "secured": bool(security),
                 "connected": in_use == "*",
+                "saved": saved.get(ssid),
             }
     return sorted(by_ssid.values(), key=lambda e: (not e["connected"], -e["signal"]))

@@ -52,6 +52,10 @@ def connect(ssid, password=None):
     return _run(args)
 
 
+def connect_saved(uuid):
+    return _run(["nmcli", "connection", "up", uuid])
+
+
 def disconnect():
     device = wifi_state.wifi_device()
     if device is None:
