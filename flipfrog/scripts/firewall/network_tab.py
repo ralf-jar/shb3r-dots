@@ -33,6 +33,8 @@ FIREWALL_ICON = os.path.join(ICONS_DIR, "firewall.svg")
 VPN_ICON = os.path.join(ICONS_DIR, "vpn.svg")
 WIFI_ICON = os.path.join(ICONS_DIR, "wifi.svg")
 WIFI_SCAN_ICON = os.path.join(ICONS_DIR, "wifi-scan.svg")
+EYE_ICON = os.path.join(ICONS_DIR, "eye.svg")
+EYE_OFF_ICON = os.path.join(ICONS_DIR, "eye-off.svg")
 
 # Umbrales calcados de los que usa el indicador de red de GNOME --
 # nmcli ya da el % de señal (0-100), no hace falta resolver ningún
@@ -153,6 +155,8 @@ class NetworkTab:
         # _make_wifi_row/_build_password_input); None = ninguna.
         self._wifi_password_ssid = None
         self._wifi_password_entry = None
+        self._wifi_show_hidden = False
+        self._wifi_networks = []
 
         # homogeneous, mismo spacing que `columns` abajo -- cada mitad
         # alinea con su columna correspondiente.
@@ -397,9 +401,19 @@ class NetworkTab:
         self.wifi_scan_btn = _icon_text_button(
             WIFI_SCAN_ICON, t("red", "wifi_scan_label"), t("red", "wifi_scan_tooltip"))
         self.wifi_scan_btn.get_style_context().add_class("network-wifi-scan-btn")
-        self.wifi_scan_btn.set_halign(Gtk.Align.CENTER)
         self.wifi_scan_btn.connect("clicked", self._on_wifi_scan_clicked)
-        top_row.pack_start(self.wifi_scan_btn, False, True, 0)
+
+        self.wifi_hidden_btn = _icon_text_button(
+            EYE_ICON, t("red", "wifi_mostrar_ocultas_n", n=0), t("red", "wifi_mostrar_ocultas_tooltip"))
+        self.wifi_hidden_btn.get_style_context().add_class("network-wifi-scan-btn")
+        self.wifi_hidden_btn.connect("clicked", self._on_wifi_show_hidden_clicked)
+        self._wifi_hidden_label = self.wifi_hidden_btn.get_child().get_children()[1]
+
+        buttons = Gtk.Box(spacing=40)
+        buttons.set_halign(Gtk.Align.CENTER)
+        buttons.pack_start(self.wifi_scan_btn, False, False, 0)
+        buttons.pack_start(self.wifi_hidden_btn, False, False, 0)
+        top_row.pack_start(buttons, False, True, 0)
 
         box.pack_start(top_row, False, False, 0)
 
@@ -460,6 +474,15 @@ class NetworkTab:
             t("red", "wifi_on") if state else t("red", "wifi_off"),
         )
 
+    def _on_wifi_show_hidden_clicked(self, _btn):
+        self._wifi_show_hidden = not self._wifi_show_hidden
+        self._render_wifi_list(True, self._wifi_networks)
+
+    def _on_wifi_hide_clicked(self, _btn, entry):
+        hide = not entry["hidden"]
+        self._run_wifi_action(
+            lambda: wifi_actions.set_hidden(entry["ssid"], hide, entry.get("saved")), "")
+
     def _on_wifi_scan_clicked(self, _btn):
         self._run_wifi_action(wifi_actions.rescan, t("red", "wifi_scanning"))
 
@@ -511,6 +534,17 @@ class NetworkTab:
         self.wifi_radio_switch.set_active(enabled)
         self.wifi_radio_switch.handler_unblock(self._wifi_radio_handler)
         self.wifi_scan_btn.set_sensitive(enabled)
+        self._wifi_networks = networks
+        return self._render_wifi_list(enabled, networks)
+
+    def _render_wifi_list(self, enabled, networks):
+        n_hidden = sum(1 for e in networks if e["hidden"] and not e["connected"])
+        self.wifi_hidden_btn.set_sensitive(enabled and (n_hidden > 0 or self._wifi_show_hidden))
+        self._wifi_hidden_label.set_text(
+            t("red", "wifi_esconder_ocultas") if self._wifi_show_hidden
+            else t("red", "wifi_mostrar_ocultas_n", n=n_hidden))
+        if not self._wifi_show_hidden:
+            networks = [e for e in networks if not e["hidden"] or e["connected"]]
 
         for child in self.wifi_list.get_children():
             self.wifi_list.remove(child)
@@ -560,6 +594,17 @@ class NetworkTab:
                 "changes-prevent-symbolic", Gtk.IconSize.SMALL_TOOLBAR)
             lock_icon.set_tooltip_text(t("red", "red_protegida"))
             row.pack_start(lock_icon, False, False, 0)
+
+        hide_btn = Gtk.Button()
+        hide_btn.add(svg_icon_image(EYE_ICON if entry["hidden"] else EYE_OFF_ICON, size=16))
+        hide_btn.get_style_context().add_class("network-wifi-hide-btn")
+        hide_btn.set_valign(Gtk.Align.CENTER)
+        hide_btn.set_tooltip_text(
+            t("red", "wifi_mostrar_red_tooltip") if entry["hidden"] else t("red", "wifi_ocultar_red_tooltip"))
+        hide_btn.connect("clicked", self._on_wifi_hide_clicked, entry)
+        row.pack_start(hide_btn, False, False, 0)
+        if entry["hidden"]:
+            row.get_style_context().add_class("network-wifi-row-hidden")
 
         switch = Gtk.Switch()
         switch.set_valign(Gtk.Align.CENTER)
