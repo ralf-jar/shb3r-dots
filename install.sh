@@ -121,7 +121,8 @@ fi  # ---- fin teclado
 # FLIPFROG_EXTRAS: 0 = ninguno, 1 = todos, o ids separados por coma
 # (ver los ids en EXTRAS_LIST); sin la variable, EXTRA_DEFAULTS marcados.
 # Una entrada por extra: id|sección|nombre|descripción|comando (si existe,
-# ya está instalado; "pkg:<paquete>" para los que no traen comando). La
+# ya está instalado; "pkg:<paquete>" para los que no traen comando;
+# "file:<ruta desde ~>" para funciones del repo que solo se activan). La
 # sección se muestra como encabezado cuando cambia.
 EXTRAS_LIST=(
     "brave|Internet|Brave Origin|navegador (el que abre SUPER+B y los enlaces)|brave-origin"
@@ -137,6 +138,7 @@ EXTRAS_LIST=(
     "audiolibros|Oficina y creación|Audiolibros narrados|convierte libros EPUB en audio (voz en español, ~73 MB)|piper-tts"
     "steam|Juegos|Steam|tienda de juegos de PC|steam"
     "millennium|Juegos|Temas para Steam (Millennium)|Steam con los colores del tema; también instala Steam|pkg:millennium-bin"
+    "tiempojuego|Juegos|Tiempo de juego|registra cuánto juegas de verdad y cuánto queda abierto cada juego|file:.local/share/flipfrog/playtime-config.json"
     "shelly|Sistema|Shelly|tienda de apps: busca e instala cualquier programa sin usar la terminal|shelly"
     "openrgb|Sistema|OpenRGB|controla las luces RGB del teclado, mouse, RAM, etc.|openrgb"
     "overskride|Sistema|Overskride|administrador de Bluetooth alterno al del panel|overskride"
@@ -151,6 +153,8 @@ installed_extra() {  # installed_extra <índice>
     local cmd="${EXTRA_CMDS[$1]}"
     if [[ $cmd == pkg:* ]]; then
         pacman -Q "${cmd#pkg:}" >/dev/null 2>&1
+    elif [[ $cmd == file:* ]]; then
+        [[ -e "$HOME/${cmd#file:}" ]]
     else
         command -v "$cmd" >/dev/null
     fi
@@ -247,6 +251,12 @@ else
     SUMMARY+=("Extras: ninguno")
 fi
 
+# `ff-extras` con solo funciones del repo por activar (Tiempo de juego):
+# no hay nada que instalar, ni contraseña ni actualización del sistema.
+NEEDS_PKGS=1
+[[ $EXTRAS_ONLY == 1 && "${!EXTRA_ON[*]}" == tiempojuego ]] && NEEDS_PKGS=0
+
+if [[ $NEEDS_PKGS == 1 ]]; then  # ---- contraseña
 # Contraseña una sola vez: las compilaciones de AUR tardan más que el
 # tiempo que sudo recuerda la contraseña.
 screen
@@ -260,6 +270,7 @@ fi
 SUDO_KEEPALIVE=$!
 trap 'kill $SUDO_KEEPALIVE 2>/dev/null; [[ $BAR_MODE == 1 ]] && printf "\033[?25h"' EXIT
 SUMMARY+=("Contraseña ingresada, iniciando proceso...")
+fi  # ---- fin contraseña
 
 # Para el detalle final (opcional): paquetes de antes, servicios activados y
 # archivos tocados fuera del repo ("ruta|qué es").
@@ -283,6 +294,7 @@ else
 fi
 (( ${#EXTRA_ON[@]} )) && TOTAL_W=$((TOTAL_W + W_EXTRAS_PACMAN + W_EXTRAS_AUR))
 extra audiolibros && TOTAL_W=$((TOTAL_W + W_MODELS))
+[[ $NEEDS_PKGS == 0 ]] && TOTAL_W=$W_CONFIG
 RUN_OFF=0; DONE_W=0; STAGE_W=0; STAGE_FRAC=0; LABEL=""; LAST_LINE=""
 
 draw() {  # draw <fracción 0-1000 dentro de la etapa> <etiqueta>
@@ -419,6 +431,7 @@ pac() {
     sudo pacman -S --needed "$@" < /dev/tty
 }
 
+if [[ $NEEDS_PKGS == 1 ]]; then  # ---- paquetes
 stage $W_UPDATE "Actualizando el sistema"
 upgrade || fail "No se pudo actualizar el sistema"
 
@@ -596,6 +609,8 @@ if extra audiolibros; then
     done
 fi
 
+fi  # ---- fin paquetes
+
 stage $W_CONFIG "Copiando la configuración"
 if [[ $EXTRAS_ONLY == 0 ]]; then  # ---- configuración (no en ff-extras)
 if [[ -n "$KB" ]]; then
@@ -714,6 +729,15 @@ if [[ "$(readlink "$HOME/.local/bin/ff-extras" 2>/dev/null)" != "$TARGET/flipfro
 fi
 fi  # ---- fin configuración
 
+if extra tiempojuego; then
+    PLAYTIME_CONFIG="$HOME/.local/share/flipfrog/playtime-config.json"
+    if python3 "$TARGET/flipfrog/scripts/playtime/playtime_store.py" enable >> "$LOG" 2>&1; then
+        changed "$PLAYTIME_CONFIG" "registro del tiempo de juego, prendido"
+    else
+        warn "No se pudo activar Tiempo de juego -- detalles en $LOG"
+    fi
+fi
+
 # Accesos a los popups en el lanzador (SUPER+Espacio). Solo si faltan:
 # una copia local puede estar oculta o renombrada desde la pestaña
 # "Aplicaciones" del panel. Los que piden un extra no instalado se omiten.
@@ -723,7 +747,11 @@ for entry in "$TARGET"/flipfrog/desktop/*.desktop; do
     dest="$APPS_DIR/$(basename "$entry")"
     req="$(sed -n 's/^X-Flipfrog-Requires=//p' "$entry")"
     [[ -e "$dest" ]] && continue
-    [[ -n "$req" ]] && ! command -v "$req" >/dev/null && continue
+    if [[ $req == file:* ]]; then
+        [[ -e "$HOME/${req#file:}" ]] || continue
+    elif [[ -n "$req" ]]; then
+        command -v "$req" >/dev/null || continue
+    fi
     draw 800 "Copiando acceso: $(sed -n 's/^Name=//p' "$entry")"
     sed "s|@HOME@|$HOME|g" "$entry" > "$dest"
     added_entries=$(( ${added_entries:-0} + 1 ))

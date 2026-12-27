@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tiempo de juego
+Name[en]=Play time
+Exec=python3 "@HOME@/.config/flipfrog/scripts/playtime/playtime_popup.py"
+Icon=applications-games
+Terminal=false
+Categories=Custom;
+X-Flipfrog-Requires=file:.local/share/flipfrog/playtime-config.json

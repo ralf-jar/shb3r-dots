@@ -416,6 +416,13 @@ hl.layer_rule({
 -- alarms/alarm_popup.py (click derecho en el reloj) -- mismo mecanismo
 -- que el resto de arriba, build_layer_window() con namespace "alarms".
 hl.layer_rule({
+    match = { namespace = "playtime" },
+    blur = true,
+    xray = false,
+    ignore_alpha = 0.02
+})
+
+hl.layer_rule({
     match = { namespace = "alarms" },
     blur = true,
     xray = false,
@@ -502,6 +509,6 @@ hl.layer_rule({
 -- (waybar_lib._PopupAnimation); la de Hyprland escalaría la superficie
 -- entera, que es pantalla completa.
 hl.layer_rule({
-    match = { namespace = "^(dashboard|calendar|calendar-sync|volume-mixer|volume-simple|sink-selector|brightness|cursor-picker|icon-picker|boot-picker|google-fonts|firewall-popup|firewall-log|keybinds-popup|download-popup|alarms|bandcamp-radio|disk-usage|services-popup|app-launcher|audiobook-popup|vpn-config|notification-history|wallpaper-adjust)$" },
+    match = { namespace = "^(dashboard|calendar|calendar-sync|volume-mixer|volume-simple|sink-selector|brightness|cursor-picker|icon-picker|boot-picker|google-fonts|firewall-popup|firewall-log|keybinds-popup|download-popup|alarms|bandcamp-radio|disk-usage|services-popup|app-launcher|audiobook-popup|vpn-config|notification-history|wallpaper-adjust|playtime)$" },
     no_anim = true
 })

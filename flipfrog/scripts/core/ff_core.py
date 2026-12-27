@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Servicios de fondo que tienen que seguir vivos toda la sesión
-(alarmas, ruteo del ecualizador, registro del firewall), cada uno en
+(alarmas, ruteo del ecualizador, registro del firewall, tiempo de juego), cada uno en
 su hilo dentro de un solo proceso: un intérprete y una copia de la
 librería estándar en vez de tres (~9 MB cada uno). Autostart.
 
@@ -20,13 +20,14 @@ import traceback
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 SCRIPTS_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
 sys.path.insert(0, SCRIPTS_DIR)
-for sub in ("alarms", "audio", "firewall"):
+for sub in ("alarms", "audio", "firewall", "playtime"):
     sys.path.insert(0, os.path.join(SCRIPTS_DIR, sub))
 
 import common
 import alarm_daemon
 import eq_router
 import firewall_logger
+import playtime_tracker
 
 PROCESS_NAME = "ff-core"
 LOCK = "/tmp/ff-core.pid"
@@ -35,6 +36,7 @@ SERVICES = {
     "alarms": alarm_daemon.run,
     "eq": eq_router.run,
     "firewall": firewall_logger.run,
+    "playtime": playtime_tracker.run,
 }
 
 

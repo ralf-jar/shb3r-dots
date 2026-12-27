@@ -19,6 +19,8 @@ DEFAULTS_RE = re.compile(r'^EXTRA_DEFAULTS=\(([^)]*)\)', re.M)
 
 
 def _installed(cmd):
+    if cmd.startswith("file:"):
+        return os.path.exists(os.path.join(os.path.expanduser("~"), cmd[5:]))
     if cmd.startswith("pkg:"):
         try:
             return subprocess.run(["pacman", "-Q", cmd[4:]], stdout=subprocess.DEVNULL,
