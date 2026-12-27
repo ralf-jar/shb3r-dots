@@ -33,6 +33,7 @@ Ya vienen por defecto y no se listan: `ffmpeg`, `ffmpegthumbnailer`, `grim`, `uf
 | Firewall / Registro del firewall | `hyprpolkitagent` | Diálogo de contraseña de `pkexec ufw` |
 | Calendario | `python-caldav`, `radicale` | Cliente CalDAV; servidor local de notas |
 | Alarmas | -- | |
+| Tiempo de juego (*extra*) | -- | Solo activa una función del repo, no instala paquetes |
 | Volumen / Mezclador / Salida de audio | -- | |
 
 `piper-tts` depende de un proveedor de `python-onnxruntime`: si no está instalado antes, paru pregunta cuál usar y un `paru -S piper-tts` sin atender se queda esperando. `install.sh` instala `python-onnxruntime-cpu` primero por eso.
