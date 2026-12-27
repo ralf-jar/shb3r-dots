@@ -10,12 +10,17 @@ segundos. Los tiempos usan el reloj monotónico: la PC suspendida no
 cuenta."""
 
 import datetime
+import glob
 import json
 import os
 import re
 import socket
+import sys
 import time
 
+SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(SCRIPT_DIR, "..", "launcher"))
+import launcher_store
 import playtime_store
 from input_activity import InputActivity
 
@@ -31,9 +36,18 @@ GAME_CLASS = re.compile(r"^(steam_app.*|gamescope)$")
 # Todos los juegos de fuera de Steam comparten estas clases: se
 # distinguen por el título.
 GENERIC_CLASS = re.compile(r"^(steam_app_(0|default)|gamescope|)$")
-# Lo que puede terminar en el workspace "gaming" sin ser un juego.
+# Una sola clave para todas las versiones: la clase vieja trae el número.
+MINECRAFT_CLASS = re.compile(r"^(com\.mojang\.minecraft|minecraft\*?( \d.*)?)$", re.I)
+# Variables que Heroic, Lutris, Faugus (umu) y Prism le ponen al juego.
+LAUNCHER_ENV = re.compile(rb"(?:^|\0)(?:HEROIC_APP_NAME|LUTRIS_GAME_UUID|UMU_ID|INST_ID)=[^\0]")
+STEAM_ENV = re.compile(rb"(?:^|\0)SteamAppId=([1-9]\d*)(?:\0|$)")
+APP_DIRS = ("/usr/share/applications", os.path.expanduser("~/.local/share/applications"))
+APPS_TTL = 300
+# Launchers y apps que pueden parecer un juego (categoría "Game" en su
+# .desktop, o abiertas en el workspace "gaming") sin serlo.
 NOT_A_GAME = re.compile(
-    r"^(steam|steamwebhelper|heroic|lutris|net\.lutris\..*|.*prismlauncher.*|minecraft-launcher"
+    r"^(steam|steamwebhelper|heroic|com\.heroicgameslauncher\..*|modrinth.*|.*faugus-launcher|xodus-nexus"
+    r"|.*goverlay|lutris|net\.lutris\..*|.*prismlauncher.*|minecraft-launcher"
     r"|kitty|thunar|brave.*|firefox.*|zen.*|chromium.*|google-chrome.*|vesktop|discord.*|zapfast"
     r"|com\.obsproject\.studio|obs|vlc|mpv|flipfrog-.*)$", re.I)
 
@@ -56,21 +70,51 @@ def _request_json(what):
 
 class GameFinder:
     def __init__(self):
-        self._appids = {}
+        self._envs = {}
         self._names = {}
+        self._game_classes = set()
+        self._classes_read = None
 
-    def _env_appid(self, pid):
-        """Appid de los juegos nativos de Steam, cuya ventana no lo dice."""
-        if pid not in self._appids:
-            appid = None
+    def _env(self, pid):
+        """(appid de Steam o None, ¿lo abrió otro launcher?). El entorno
+        identifica a los juegos cuya ventana no dice nada."""
+        if pid not in self._envs:
             try:
                 with open(f"/proc/{pid}/environ", "rb") as f:
-                    m = re.search(rb"(?:^|\0)SteamAppId=([1-9]\d*)(?:\0|$)", f.read())
-                appid = m.group(1).decode() if m else None
+                    env = f.read()
             except OSError:
-                pass
-            self._appids[pid] = appid
-        return self._appids[pid]
+                env = b""
+            m = STEAM_ENV.search(env)
+            self._envs[pid] = (m.group(1).decode() if m else None, bool(LAUNCHER_ENV.search(env)))
+        return self._envs[pid]
+
+    def _is_game_class(self, cls):
+        """¿Es la clase de una app con categoría "Game" en su .desktop, o
+        puesta en "Juegos" en el launcher?"""
+        now = time.monotonic()
+        if self._classes_read is None or now - self._classes_read > APPS_TTL:
+            self._game_classes = self._read_game_classes()
+            self._classes_read = now
+        return cls.lower() in self._game_classes
+
+    @staticmethod
+    def _read_game_classes():
+        classes = set()
+        for path in (p for d in APP_DIRS for p in glob.glob(os.path.join(d, "*.desktop"))):
+            try:
+                with open(path, encoding="utf-8", errors="ignore") as f:
+                    text = f.read()
+            except OSError:
+                continue
+            desktop_id = os.path.basename(path)
+            if not (re.search(r"^Categories=(?:.*;)?Game(?:;|$)", text, re.M)
+                    or launcher_store.is_game(desktop_id)):
+                continue
+            classes.add(desktop_id.removesuffix(".desktop").lower())
+            m = re.search(r"^StartupWMClass=(.+)$", text, re.M)
+            if m:
+                classes.add(m.group(1).strip().lower())
+        return classes
 
     def _steam_name(self, appid):
         if appid not in self._names:
@@ -101,11 +145,15 @@ class GameFinder:
         title = client.get("initialTitle") or client.get("title") or ""
         if NOT_A_GAME.match(cls):
             return None
+        if MINECRAFT_CLASS.match(cls):
+            return "class:minecraft", "Minecraft"
         m = STEAM_CLASS.match(cls)
-        appid = m.group(1) if m else self._env_appid(client.get("pid"))
+        env_appid, from_launcher = self._env(client.get("pid"))
+        appid = m.group(1) if m else env_appid
         if appid:
             return f"steam:{appid}", self._steam_name(appid) or title or cls
-        if not (GAME_CLASS.match(cls) or client.get("contentType") == "game"
+        if not (GAME_CLASS.match(cls) or from_launcher or self._is_game_class(cls)
+                or client.get("contentType") == "game"
                 or (client.get("workspace") or {}).get("name") == "gaming"):
             return None
         if GENERIC_CLASS.match(cls):
@@ -115,7 +163,7 @@ class GameFinder:
     def find(self, clients):
         """{address: (clave, nombre)} de los juegos abiertos."""
         pids = {c.get("pid") for c in clients}
-        self._appids = {pid: appid for pid, appid in self._appids.items() if pid in pids}
+        self._envs = {pid: env for pid, env in self._envs.items() if pid in pids}
         return {c["address"]: game for c in clients if (game := self.identify(c))}
 
 
