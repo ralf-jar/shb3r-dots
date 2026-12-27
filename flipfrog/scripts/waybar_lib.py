@@ -248,7 +248,8 @@ GROUP_LOCKS = [
     "/tmp/disk-usage.pid",
     "/tmp/power-menu.pid",
     "/tmp/vpn-config.pid",
-    "/tmp/wallpaper-adjust.pid"
+    "/tmp/wallpaper-adjust.pid",
+    "/tmp/playtime-popup.pid"
 ]
 
 

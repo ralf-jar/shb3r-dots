@@ -1,0 +1,97 @@
+@import url("../../themer/global.css");
+
+window {
+    background-color: transparent;
+}
+
+#pt-container {
+    background-color: @mybackground;
+    border-radius: 4px;
+    padding: 16px 20px;
+}
+
+#pt-title {
+    color: @myforegroundhover;
+    font-weight: 900;
+    font-size: 17px;
+}
+
+#pt-summary {
+    margin: 14px 0 12px 0;
+}
+
+.pt-caption {
+    color: @myforeground;
+    font-size: 13px;
+    opacity: 0.75;
+}
+
+.pt-value {
+    color: @myforeground;
+    font-size: 24px;
+    font-weight: 800;
+}
+
+.pt-swatch {
+    min-width: 10px;
+    min-height: 10px;
+    border-radius: 4px;
+}
+
+.pt-swatch.pt-played {
+    background-color: @myforegroundhover;
+}
+
+/* Mismo tono que OPEN_ALPHA en playtime_popup.py. */
+.pt-swatch.pt-open {
+    background-color: alpha(@myforeground, 0.22);
+}
+
+.pt-btn {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 4px;
+    padding: 4px 10px;
+    color: @myforeground;
+    font-weight: 600;
+}
+
+.pt-btn:hover,
+.pt-btn.active {
+    background-color: alpha(@myforeground, 0.08);
+    color: @myforegroundhover;
+}
+
+#pt-games {
+    margin-top: 14px;
+}
+
+.pt-row {
+    padding: 5px 2px;
+}
+
+.pt-row label {
+    color: @myforeground;
+}
+
+.pt-head label {
+    font-size: 12px;
+    opacity: 0.75;
+}
+
+.pt-empty {
+    color: @myforeground;
+    opacity: 0.75;
+    padding: 12px 2px;
+}
+
+#pt-games scrollbar {
+    opacity: 0;
+}
+
+button:focus {
+    outline: none;
+    box-shadow: none;
+}
