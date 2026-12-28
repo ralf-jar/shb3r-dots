@@ -388,7 +388,7 @@ class NotificationHistory:
         self.apps_box.show_all()
         self.stack.set_visible_child_name("apps")
 
-    def _app_row(self, app, recorded):
+    def _app_row(self, app, allowed):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         row.get_style_context().add_class("nh-row")
 
@@ -408,15 +408,15 @@ class NotificationHistory:
         row.pack_start(name, True, True, 0)
 
         switch = Gtk.Switch()
-        switch.set_active(recorded)
+        switch.set_active(allowed)
         switch.set_valign(Gtk.Align.CENTER)
         switch.get_style_context().add_class("toggle-row-switch")
         switch.connect("state-set", self._on_app_switch, app)
         row.pack_end(switch, False, False, 0)
         return row
 
-    def _on_app_switch(self, _switch, recorded, app):
-        common.run_async(lambda: history_apps.set_recorded(app, recorded))
+    def _on_app_switch(self, _switch, allowed, app):
+        common.run_async(lambda: history_apps.set_allowed(app, allowed))
         return False
 
     # ---- no molestar -----------------------------------------------------------
