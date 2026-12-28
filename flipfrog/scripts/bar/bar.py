@@ -23,6 +23,7 @@ SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 sys.path.insert(0, os.path.join(SCRIPT_DIR, ".."))
 import common
+import font_weight
 import bar_hypr
 import bar_modules
 import bar_settings
@@ -37,6 +38,7 @@ LANGUAGE_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, "..", "..", "..", "wayb
 WATCH_DIRS = (SCRIPT_DIR, THEMER_DIR, LANGUAGE_DIR)
 SETTINGS_FILE = os.path.basename(bar_settings.SETTINGS_FILE)
 LANGUAGE_FILE = "language.json"
+WEIGHT_FILE = os.path.basename(font_weight.STATE_FILE)
 
 MARGIN_TOP = 5
 CAPSULA_HEIGHT = 29
@@ -318,7 +320,7 @@ class App:
 
     def _load_css(self):
         try:
-            self._provider.load_from_path(CSS_FILE)
+            font_weight.load_css(self._provider, CSS_FILE)
         except GLib.Error as e:
             print(f"ff-bar: CSS inválido, se queda el anterior: {e.message}", file=sys.stderr)
 
@@ -338,7 +340,7 @@ class App:
         if LANGUAGE_FILE in names and file.get_parent().get_path() == LANGUAGE_DIR:
             GLib.timeout_add(RELOAD_DEBOUNCE_MS, _restart)
             return
-        if any(n.endswith(".css") for n in names):
+        if WEIGHT_FILE in names or any(n.endswith(".css") for n in names):
             self._pending_css = True
         elif SETTINGS_FILE in names:
             self._pending_state = True

@@ -25,6 +25,8 @@ gi.require_version("PangoCairo", "1.0")
 from gi.repository import Gdk, GdkPixbuf, Pango, PangoCairo
 import cairo
 
+import font_weight
+
 DESIGN_H = 200
 _blur_cache = {}
 
@@ -188,15 +190,17 @@ def _frost(cr, blur, w, h, x, y, rw, rh, r):
 
 
 class _Text:
-    def __init__(self, cr, family):
+    def __init__(self, cr, family, weight):
         self.cr = cr
+        self.weight = weight
         self.layout = PangoCairo.create_layout(cr)
         self.family = family or "Sans"
 
     def size(self, text, px, bold=False):
         desc = Pango.FontDescription.from_string(self.family)
         desc.set_absolute_size(px * Pango.SCALE)
-        desc.set_weight(Pango.Weight.BOLD if bold else Pango.Weight.NORMAL)
+        desc.set_weight(Pango.Weight(
+            font_weight.shifted(font_weight.BOLD, self.weight) if bold else self.weight))
         self.layout.set_font_description(desc)
         self.layout.set_text(text, -1)
         _ink, logical = self.layout.get_pixel_extents()
@@ -402,7 +406,7 @@ def draw(cr, w, h, colors, pixbuf, radius=6, family=None, wallpaper_only=False, 
         _frost(cr, blur, w, h, x * k, y * k, rw * k, rh * k, r * k)
         cr.restore()
 
-    text = _Text(cr, family)
+    text = _Text(cr, family, font_weight.snap((look or {}).get("font_weight", font_weight.NORMAL)))
     fg = _rgb(colors, "myforeground")
     accent = _rgb(colors, "myforegroundhover")
     accent2 = _rgb(colors, "myforegroundhover2")

@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.join(SCRIPTS_DIR, "menu"))
 sys.path.insert(0, THEMER_DIR)
 import bar_settings
 import common
+import font_weight
 import icon_packs
 import look_settings
 import sync_font_size
@@ -77,18 +78,25 @@ def set_font_family(name):
     if count == 0:
         return
     common.atomic_write(GLOBAL_CSS, new_content)
-    _set_dunst_font(name)
+    _sync_dunst_font()
 
 
-def _set_dunst_font(name):
-    """Cambia la familia y conserva el tamaño de `font =` en dunstrc;
-    Symbols Nerd Font de respaldo, como en global.css."""
+def set_font_weight(value):
+    font_weight.save(value)
+    _sync_dunst_font()
+
+
+def _sync_dunst_font():
+    """Familia y grosor actuales en `font =` de dunstrc, conservando el
+    tamaño; Symbols Nerd Font de respaldo, como en global.css."""
+    weight = font_weight.PANGO_NAMES.get(font_weight.load())
+    font = f"{current_font_family()}, Symbols Nerd Font" + (f" {weight}" if weight else "")
     try:
         with open(DUNSTRC) as f:
             content = f.read()
     except OSError:
         return
-    new = DUNST_FONT_RE.sub(lambda m: f"{m.group(1)}{name}, Symbols Nerd Font{m.group(2)}",
+    new = DUNST_FONT_RE.sub(lambda m: f"{m.group(1)}{font}{m.group(2)}",
                             content, count=1)
     if new != content:
         common.atomic_write(DUNSTRC, new)
@@ -118,6 +126,7 @@ def dump():
         radius=sync_radius.load_radius(),
         font_family=current_font_family(),
         font_size=sync_font_size.load_font_size(),
+        font_weight=font_weight.load(),
         icon_pack=icon_packs.current_theme(),
         cursor_theme=look["cursor_theme"],
         cursor_size=look["cursor_size"],
@@ -177,6 +186,8 @@ def apply(preset):
         sync_radius.apply_radius(look["radius"])
     if _set(look, "font_size") and int(look["font_size"]) != sync_font_size.load_font_size():
         sync_font_size.apply_font_size(look["font_size"])
+    if _set(look, "font_weight") and font_weight.snap(look["font_weight"]) != font_weight.load():
+        set_font_weight(look["font_weight"])
 
     family = look.get("font_family")
     if family and family != current_font_family():

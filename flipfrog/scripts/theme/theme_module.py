@@ -24,7 +24,7 @@ import common
 import icon_packs
 import look_settings
 import plymouth_themes
-from theme_preset import PREFIX as PRESET_PREFIX, current_font_family, set_font_family
+from theme_preset import PREFIX as PRESET_PREFIX, current_font_family
 from waybar_lib import load_module_css, svg_icon_image, suppress_close, build_switch_row
 import i18n
 from i18n import t
@@ -42,7 +42,6 @@ FONT_ICON = os.path.join(ICONS_DIR, "font.svg")
 THEMER_DIR = os.path.normpath(os.path.join(SCRIPT_DIR, "..", "..", "themer"))
 THEMES_DIR = os.path.join(THEMER_DIR, "themes")
 COLORS_CSS = os.path.join(THEMER_DIR, "colors.css")
-GLOBAL_CSS = os.path.join(THEMER_DIR, "global.css")
 APPLY_SCRIPT = os.path.join(THEMER_DIR, "apply-theme.sh")
 FAVORITES_FILE = os.path.join(THEMER_DIR, "favorites.json")
 ROTATION_CONFIG = os.path.join(THEMER_DIR, "rotation.json")
@@ -52,85 +51,16 @@ CURSOR_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "cursor_picker.py")
 ICON_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "icon_picker.py")
 BOOT_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "boot_picker.py")
 
+FONT_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "..", "fonts", "font_picker.py")
 GOOGLE_FONTS_SCRIPT = os.path.join(SCRIPT_DIR, "..", "fonts", "google-fonts.py")
 RADIUS_SYNC_SCRIPT = os.path.join(THEMER_DIR, "sync_radius.py")
 CORNER_RADIUS_FILE = os.path.join(THEMER_DIR, "corner-radius.json")
 MIN_RADIUS, MAX_RADIUS, DEFAULT_RADIUS = 0, 30, 25
 COMBO_WIDTH_CHARS = 12
-FONT_SIZE_SYNC_SCRIPT = os.path.join(THEMER_DIR, "sync_font_size.py")
-FONT_SIZE_FILE = os.path.join(THEMER_DIR, "font-size.json")
-MIN_FONT_SIZE, MAX_FONT_SIZE, BASE_FONT_SIZE = 10, 20, 13
 
 THUMB_CACHE_DIR = os.path.expanduser("~/.cache/waybar-theme-thumbs")
 VIDEO_EXTS = {"mp4", "webm", "mkv", "mov", "m4v", "avi"}
 THUMB_W, THUMB_H = 370, 180
-
-
-def current_font_size():
-    try:
-        with open(FONT_SIZE_FILE) as f:
-            return int(json.load(f).get("user_size", BASE_FONT_SIZE))
-    except (OSError, ValueError, TypeError, json.JSONDecodeError):
-        return BASE_FONT_SIZE
-
-
-def apply_font_size(value):
-    subprocess.Popen(["python3", FONT_SIZE_SYNC_SCRIPT, str(value)],
-                      start_new_session=True,
-                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-_live_font_provider = None
-
-
-def _apply_font_live():
-    global _live_font_provider
-    screen = Gdk.Screen.get_default()
-    if _live_font_provider is not None:
-        Gtk.StyleContext.remove_provider_for_screen(screen, _live_font_provider)
-    _live_font_provider = Gtk.CssProvider()
-    _live_font_provider.load_from_path(GLOBAL_CSS)
-    Gtk.StyleContext.add_provider_for_screen(
-        screen, _live_font_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-    )
-
-
-def _on_pick_font(font_btn):
-    win = font_btn.get_toplevel()
-    current = current_font_family()
-    current_size = current_font_size()
-
-    dialog = Gtk.Dialog(title=t("temas", "dialogo_fuente_titulo"), transient_for=win, modal=True)
-    dialog.add_button(t("temas", "cancelar"), Gtk.ResponseType.CANCEL)
-    dialog.add_button(t("temas", "aceptar"), Gtk.ResponseType.OK)
-    dialog.set_default_size(480, 420)
-
-    chooser = Gtk.FontChooserWidget()
-    chooser.set_level(Gtk.FontChooserLevel.FAMILY)
-    chooser.set_font(f"{current} {current_size}")
-    dialog.get_content_area().pack_start(chooser, True, True, 0)
-
-    original_prgname = GLib.get_prgname()
-    GLib.set_prgname("theme-font-picker-dialog")
-    dialog.show_all()
-    GLib.set_prgname(original_prgname)
-
-    win.hide()
-    response = dialog.run()
-    if response == Gtk.ResponseType.OK:
-        family = chooser.get_font_family()
-        size_units = chooser.get_font_size()
-        size = size_units // Pango.SCALE if size_units > 0 else 0
-        if family is not None:
-            name = family.get_name()
-            set_font_family(name)
-            font_btn.set_tooltip_text(t("temas", "tooltip_fuente_actual", name=name))
-            font_btn.set_label(name)
-            _apply_font_live()
-        if size and size > 0 and size != current_size:
-            apply_font_size(size)
-    dialog.destroy()
-    win.show()
 
 
 def list_themes():
@@ -571,13 +501,9 @@ def build_theme_selector(container):
         _number_field(current_radius(), t("temas", "px"), MIN_RADIUS, MAX_RADIUS, apply_radius,
                       t("temas", "tooltip_radio_px", min=MIN_RADIUS, max=MAX_RADIUS)))
 
-    current_font = current_font_family()
-    font_btn = Gtk.Button(label=current_font)
-    font_btn.get_style_context().add_class("setting-btn")
-    font_btn.set_valign(Gtk.Align.CENTER)
-    font_btn.set_tooltip_text(t("temas", "tooltip_fuente_actual", name=current_font))
-    font_btn.connect("clicked", lambda _b: _on_pick_font(font_btn))
-    font_row = _setting_row(_row_icon(FONT_ICON), t("temas", "fuente"), font_btn)
+    font_row = _setting_row(
+        _row_icon(FONT_ICON), t("temas", "fuente"),
+        _picker_button(current_font_family(), t("temas", "fuente_elegir_tooltip"), FONT_PICKER_SCRIPT))
 
     get_fonts_row = _setting_row(
         _row_icon(DOWNLOAD_ICON), t("temas", "obtener_fuentes"),

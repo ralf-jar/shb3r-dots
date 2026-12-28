@@ -11,9 +11,10 @@ import signal
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import font_weight
 from common import theme_color_hex as _theme_color_hex
 
-_LOADED_CSS_PATHS = set()
+_LOADED_CSS = {}
 
 _suppress_close_until = 0.0
 
@@ -84,13 +85,20 @@ def load_module_css(css_path):
     -- para módulos embebidos en el dashboard con su propio .css hermano
     (a diferencia de build_layer_window, no abre ventana). Idempotente
     por ruta."""
-    if css_path in _LOADED_CSS_PATHS:
+    if css_path in _LOADED_CSS:
         return
     css_provider = Gtk.CssProvider()
-    css_provider.load_from_path(css_path)
+    font_weight.load_css(css_provider, css_path)
     Gtk.StyleContext.add_provider_for_screen(
         Gdk.Screen.get_default(), css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-    _LOADED_CSS_PATHS.add(css_path)
+    _LOADED_CSS[css_path] = css_provider
+
+
+def reload_css():
+    """Relee los .css ya cargados en este proceso (fuente, tamaño o grosor
+    nuevos)."""
+    for path, provider in _LOADED_CSS.items():
+        font_weight.load_css(provider, path)
 
 
 def sync_toggle_label_active(label, active):
@@ -232,6 +240,7 @@ GROUP_LOCKS = [
     "/tmp/calendar.pid",
     "/tmp/calendar-sync.pid",
     "/tmp/google-fonts.pid",
+    "/tmp/font-picker.pid",
     "/tmp/cursor-picker.pid",
     "/tmp/icon-picker.pid",
     "/tmp/boot-picker.pid",
