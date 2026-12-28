@@ -48,9 +48,6 @@ FAVORITES_FILE = os.path.join(THEMER_DIR, "favorites.json")
 ROTATION_CONFIG = os.path.join(THEMER_DIR, "rotation.json")
 ROTATOR_SCRIPT = os.path.join(SCRIPT_DIR, "theme-rotator.py")
 THEME_GALLERY_SCRIPT = os.path.join(SCRIPT_DIR, "theme_gallery.py")
-BOOT_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "boot_picker.py")
-
-GOOGLE_FONTS_SCRIPT = os.path.join(SCRIPT_DIR, "..", "fonts", "google-fonts.py")
 RADIUS_SYNC_SCRIPT = os.path.join(THEMER_DIR, "sync_radius.py")
 CORNER_RADIUS_FILE = os.path.join(THEMER_DIR, "corner-radius.json")
 MIN_RADIUS, MAX_RADIUS, DEFAULT_RADIUS = 0, 30, 25
@@ -185,12 +182,6 @@ def apply_theme(fname):
         proc.wait()
         suppress_close(3.0)
     threading.Thread(target=wait, daemon=True).start()
-
-
-def open_google_fonts():
-    subprocess.Popen(["python3", GOOGLE_FONTS_SCRIPT],
-                      start_new_session=True,
-                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def current_radius():
@@ -411,11 +402,6 @@ def _apply_look(**changes):
     common.run_async(work)
 
 
-def _open_picker(script, *args):
-    subprocess.Popen(["python3", script, *args], start_new_session=True,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
 def _picker_button(current, tooltip, on_click):
     """Nombre del tema actual; abre su selector con vista previa."""
     button = _action_button(current, on_click, tooltip)
@@ -519,14 +505,15 @@ def build_theme_selector(container):
         for kind, current, tooltip in (
             ("font", current_font_family(), "fuente_elegir_tooltip"),
             ("cursor", look["cursor_theme"], "cursor_elegir_tooltip"),
-            ("icons", icon_packs.current_theme(), "iconos_elegir_tooltip"))
+            ("icons", icon_packs.current_theme(), "iconos_elegir_tooltip"),
+            ("boot", plymouth_themes.current() or "Plymouth", "arranque_elegir_tooltip"))
     }
 
     font_row = _setting_row(_row_icon(FONT_ICON), t("temas", "fuente"), picker_buttons["font"])
 
     get_fonts_row = _setting_row(
         _row_icon(DOWNLOAD_ICON), t("temas", "obtener_fuentes"),
-        _action_button(t("temas", "abrir"), lambda _b: open_google_fonts(), t("temas", "obtener_mas_fuentes")))
+        _action_button(t("temas", "abrir"), lambda _b: side.toggle("google"), t("temas", "obtener_mas_fuentes")))
 
     language_combo = _combo(None)
     for code, nombre in i18n.list_languages():
@@ -560,11 +547,10 @@ def build_theme_selector(container):
     if plymouth_themes.available():
         boot_row = _setting_row(
             _row_icon(icon_name="system-reboot-symbolic"), t("temas", "arranque_fila"),
-            _picker_button(plymouth_themes.current() or "Plymouth", t("temas", "arranque_elegir_tooltip"),
-                           lambda _b: _open_picker(BOOT_PICKER_SCRIPT)))
+            picker_buttons["boot"])
         get_boot_row = _setting_row(
             _row_icon(DOWNLOAD_ICON), t("temas", "obtener_arranque"),
-            _action_button(t("temas", "abrir"), lambda _b: _open_picker(BOOT_PICKER_SCRIPT, "--get"),
+            _action_button(t("temas", "abrir"), lambda _b: open_panel("boot", "store"),
                            t("temas", "obtener_arranque_tooltip")))
 
     gallery_row = _setting_row(

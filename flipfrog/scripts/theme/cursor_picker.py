@@ -30,7 +30,6 @@ def _surface(image, scale):
 
 class CursorPicker(theme_picker.ThemePicker):
     KIND = theme_kinds.CURSORS
-    TEXTS = {"obtener": "obtener_cursores"}
 
     def current(self):
         return look_settings.load()["cursor_theme"]

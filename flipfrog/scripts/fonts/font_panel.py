@@ -18,6 +18,8 @@ from waybar_lib import load_module_css
 
 CSS_FILE = os.path.join(SCRIPT_DIR, "font_panel.css")
 ROW_HEIGHT = 1.4
+# Familias que este proceso solo previsualiza (google_fonts_panel.py).
+NOT_INSTALLED = set()
 
 
 def _icon_button(icon, tooltip):
@@ -143,7 +145,8 @@ class FontPanel(Gtk.Box):
             GLib.idle_add(self._scroll_to, selected)
 
     def _fill(self):
-        self._families = {f.get_name(): f for f in PangoCairo.FontMap.get_default().list_families()}
+        self._families = {f.get_name(): f for f in PangoCairo.FontMap.get_default().list_families()
+                          if f.get_name() not in NOT_INSTALLED}
         for name in sorted(self._families, key=str.casefold):
             row = Gtk.ListBoxRow()
             row.family = name

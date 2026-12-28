@@ -1,7 +1,5 @@
-#!/usr/bin/env python3
-"""Selector de la pantalla de arranque (tema de Plymouth) con vista previa
-(fila "Pantalla de arranque" de "Personalización") y, con --get, "Obtener
-pantallas de arranque" (KDE Store), como el de Plasma. Base común en
+"""Selector de la pantalla de arranque (tema de Plymouth) con vista previa:
+instaladas y KDE Store, como el de Plasma. Base común en
 theme_picker.py; lo propio de Plymouth (pkexec, initramfs) en
 plymouth_themes.py.
 
@@ -103,14 +101,12 @@ def _requires_note(path, theme):
 
 class BootPicker(theme_picker.ThemePicker):
     KIND = theme_kinds.PLYMOUTH
-    NAMESPACE = "boot-picker"
-    LOCK = "/tmp/boot-picker.pid"
     TABS = ("store",)
     STORE_SHOT_ONLY = True
     NEEDS_AUTH = True
+    applying = None
     TEXTS = {
         "titulo": "arranque_titulo",
-        "obtener": "obtener_arranque",
         "card_tooltip": "arranque_card_tooltip",
         "tienda_tooltip": "arranque_tienda_tooltip",
         "quitar_tooltip": "arranque_quitar_tooltip",
@@ -133,6 +129,7 @@ class BootPicker(theme_picker.ThemePicker):
         ok = plymouth_themes.apply(theme, lambda: GLib.idle_add(self._show_applying, theme))
         self._notify(t("temas", "arranque_aplicado" if ok else "arranque_error_aplicar", name=theme),
                      replaces=notification)
+        BootPicker.applying = None
         # El error ya salió en la misma notificación.
         return None
 
@@ -140,9 +137,18 @@ class BootPicker(theme_picker.ThemePicker):
         """La ventana vuelve en cuanto se autorizó (la base la ocultó para
         el diálogo de polkit); los clics siguen ignorados mientras busy."""
         self.window.show()
-        entry = self.cards.get("i:" + theme)
+        BootPicker.applying = theme
+        self._mark_applying()
+        return False
+
+    def _mark_applying(self):
+        entry = self.cards.get("i:" + str(self.applying))
         if entry is not None:
             theme_picker._set_note(entry, t("temas", "arranque_reconstruyendo"))
+
+    def _show_installed(self, *args):
+        super()._show_installed(*args)
+        self._mark_applying()
         return False
 
     def load_preview(self, theme, bases=None):
@@ -177,7 +183,7 @@ class BootPicker(theme_picker.ThemePicker):
             image, surfaces, index = animation
             animation[2] = (index + 1) % len(surfaces)
             image.set_from_surface(surfaces[animation[2]])
-        return True
+        return not self.closed
 
     def store_item_installed(self, item):
         return item["id"] in self.store_ids
@@ -234,7 +240,3 @@ class BootPicker(theme_picker.ThemePicker):
         theme_picker._set_note(entry, f"{requires} · {note}" if requires else note)
         self._refresh_store_button(entry)
         return False
-
-
-if __name__ == "__main__":
-    theme_picker.run(BootPicker, "ff-boot-pick")
