@@ -35,7 +35,7 @@
 #tg-title {
     color: @myforegroundhover;
     font-weight: 900;
-    font-size: 15px;
+    font-size: 17px;
     margin: 0 10px 0 6px;
 }
 
@@ -49,7 +49,7 @@
     padding: 3px 12px;
     min-height: 0;
     min-width: 0;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
     opacity: 0.7;
 }
@@ -71,7 +71,7 @@
     border: none;
     box-shadow: none;
     border-radius: 5px;
-    font-size: 12px;
+    font-size: 14px;
     min-height: 0;
     padding: 2px 8px;
     margin: 0 4px;
@@ -83,7 +83,7 @@
 
 #tg-count {
     color: @myforeground;
-    font-size: 12px;
+    font-size: 14px;
     opacity: 0.5;
     margin: 0 6px 0 10px;
 }
@@ -111,7 +111,7 @@
     box-shadow: none;
     padding: 3px 6px;
     min-height: 0;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
 }
 
@@ -121,7 +121,7 @@
 
 .tg-tool-label {
     color: @myforeground;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
     margin: 0 4px;
 }
@@ -132,7 +132,7 @@
     border: none;
     box-shadow: none;
     border-radius: 5px;
-    font-size: 12px;
+    font-size: 14px;
     min-height: 0;
     padding: 2px 6px;
     margin-left: 8px;
@@ -195,7 +195,7 @@
     background-color: alpha(@mybackground, 0.75);
     color: @myforeground;
     border-radius: 5px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     padding: 2px 8px;
 }
@@ -237,7 +237,7 @@
 
 .tg-fav label {
     color: alpha(#ffffff, 0.6);
-    font-size: 20px;
+    font-size: 22px;
 }
 
 /* Favorito siempre dorado, sin importar el acento del tema (pedido
@@ -268,7 +268,7 @@
 
 #tg-panel-title {
     color: @myforegroundhover;
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 900;
 }
 
@@ -276,7 +276,7 @@
     background-color: alpha(@myforeground, 0.1);
     color: @myforeground;
     border-radius: 5px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     padding: 2px 8px;
 }
@@ -299,7 +299,7 @@
    coloreado; rojo/amarillo/verde fijos a propósito, no del tema. */
 .tg-contrast {
     border-radius: 5px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     padding: 1px 4px;
 }
@@ -325,7 +325,7 @@
 
 .tg-section {
     color: @myforeground;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 900;
     opacity: 0.6;
     margin: 6px 0 1px 0;
@@ -337,12 +337,12 @@
 
 .tg-color-name {
     color: @myforeground;
-    font-size: 12px;
+    font-size: 14px;
 }
 
 .tg-alpha {
     color: @myforeground;
-    font-size: 11px;
+    font-size: 13px;
     opacity: 0.7;
 }
 
@@ -409,7 +409,7 @@
     border: none;
     border-radius: 5px;
     box-shadow: none;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
     padding: 5px 12px;
     min-height: 0;
@@ -450,14 +450,14 @@
     border: none;
     box-shadow: none;
     border-radius: 5px;
-    font-size: 12px;
+    font-size: 14px;
     min-height: 0;
     padding: 4px 8px;
 }
 
 #tg-status {
     color: @myforeground;
-    font-size: 11px;
+    font-size: 13px;
     opacity: 0.7;
     margin-top: 8px;
 }

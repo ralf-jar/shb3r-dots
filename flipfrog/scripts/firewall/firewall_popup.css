@@ -42,7 +42,7 @@ window {
     color: @myforegroundhover;
     margin-bottom: 16px;
     font-weight: 900;
-    font-size: 17px;
+    font-size: 19px;
 }
 
 /* Entry: Puerto/Origen (firewall_popup.py) -- mismo estilo que
@@ -102,7 +102,7 @@ entry {
 #firewall-column-title {
     color: @myforegroundhover;
     font-weight: 700;
-    font-size: 14px;
+    font-size: 16px;
     margin-bottom: -2px;
 }
 
@@ -119,7 +119,7 @@ entry {
     color: @myforegroundhover;
 }
 #firewall-rule-list row label {
-    font-size: 14px;
+    font-size: 16px;
 }
 
 .firewall-rule-row {
@@ -149,7 +149,7 @@ entry {
 
 .firewall-form-title {
     color: @myforegroundhover;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 600;
 }
 
@@ -164,7 +164,7 @@ entry {
 
 .firewall-field-label {
     color: @myforeground;
-    font-size: 13px;
+    font-size: 15px;
 }
 
 /* ComboBoxText: Acción/Protocolo/Dirección (firewall_popup.py) -- sin
@@ -218,6 +218,6 @@ combobox arrow {
 .firewall-form-status {
     color: @myforeground;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 15px;
     margin-left: 10px;
 }

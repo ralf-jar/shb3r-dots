@@ -17,34 +17,34 @@ window {
 /* Label: "Mezclador" (mixer.py) */
 #header {
     color: @myforeground;
-    font-size: 15px;
+    font-size: 17px;
     margin-bottom: 14px;
 }
 
 /* Label: nombre de la app reproduciendo audio (dinámico, mixer.py, name_label) */
 .app-name {
     color: @myforeground;
-    font-size: 14px;
+    font-size: 16px;
     margin-bottom: 2px;
 }
 
 /* Label: porcentaje de volumen por app, ej. "80%" (dinámico, mixer.py, pct_label) */
 .app-pct {
     color: @myforeground;
-    font-size: 13px;
+    font-size: 15px;
     min-width: 38px;
 }
 
 /* Label: "Sin apps reproduciendo audio" (mixer.py) */
 #no-apps {
     color: @myforeground;
-    font-size: 14px;
+    font-size: 16px;
     padding: 8px 0;
 }
 
 #header {
     color: @myforegroundhover;
-    font-size: 15px;
+    font-size: 17px;
     margin-bottom: 10px;
     font-weight: 800;
 }

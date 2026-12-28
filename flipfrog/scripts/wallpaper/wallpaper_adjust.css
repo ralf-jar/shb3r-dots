@@ -14,7 +14,7 @@ window {
 #wa-title {
     color: @myforegroundhover;
     font-weight: 900;
-    font-size: 17px;
+    font-size: 19px;
 }
 
 #wa-file {
