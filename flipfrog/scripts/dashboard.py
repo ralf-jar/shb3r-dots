@@ -15,7 +15,7 @@ import os
 import sys
 
 from waybar_lib import kill_group, kill_existing, build_layer_window, position_fixed_top, load_module_css, after_open_animation
-from common import set_process_name
+from common import set_process_name, wait_async
 from i18n import t
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
@@ -220,7 +220,7 @@ class DashboardPopup:
         position_fixed_top(container, margin=60)
         container.set_size_request(*CONTAINER_SIZE)
 
-        notebook = Gtk.Notebook()
+        notebook = self.notebook = Gtk.Notebook()
         notebook.set_name("dashboard-notebook")
         # Tira nativa oculta -- reemplazada por _build_tab_header abajo,
         # el nodo CSS "tab" de Notebook no anima transition (confirmado
@@ -340,6 +340,10 @@ class DashboardPopup:
         return False
 
     def _on_key(self, _, event):
+        page = self.notebook.get_nth_page(self.notebook.get_current_page())
+        side_panel = getattr(page, "side_panel", None)
+        if side_panel is not None and side_panel.handle_key(event):
+            return True
         if event.keyval == Gdk.KEY_Escape:
             self.window.destroy()
 
@@ -357,6 +361,8 @@ def main():
         f.write(str(os.getpid()))
     DashboardPopup()
     Gtk.main()
+    # Que termine lo último que se cambió (fuente, cursor, toggles).
+    wait_async()
 
 
 if __name__ == "__main__":

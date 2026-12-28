@@ -291,27 +291,6 @@ hl.layer_rule({
 })
 
 hl.layer_rule({
-    match = { namespace = "font-picker" },
-    blur = true,
-    xray = false,
-    ignore_alpha = 0.02
-})
-
-hl.layer_rule({
-    match = { namespace = "cursor-picker" },
-    blur = true,
-    xray = false,
-    ignore_alpha = 0.02
-})
-
-hl.layer_rule({
-    match = { namespace = "icon-picker" },
-    blur = true,
-    xray = false,
-    ignore_alpha = 0.02
-})
-
-hl.layer_rule({
     match = { namespace = "boot-picker" },
     blur = true,
     xray = false,
@@ -516,6 +495,6 @@ hl.layer_rule({
 -- (waybar_lib._PopupAnimation); la de Hyprland escalaría la superficie
 -- entera, que es pantalla completa.
 hl.layer_rule({
-    match = { namespace = "^(dashboard|calendar|calendar-sync|volume-mixer|volume-simple|sink-selector|brightness|cursor-picker|icon-picker|boot-picker|google-fonts|font-picker|firewall-popup|firewall-log|keybinds-popup|download-popup|alarms|bandcamp-radio|disk-usage|services-popup|app-launcher|audiobook-popup|vpn-config|notification-history|wallpaper-adjust|playtime)$" },
+    match = { namespace = "^(dashboard|calendar|calendar-sync|volume-mixer|volume-simple|sink-selector|brightness|boot-picker|google-fonts|firewall-popup|firewall-log|keybinds-popup|download-popup|alarms|bandcamp-radio|disk-usage|services-popup|app-launcher|audiobook-popup|vpn-config|notification-history|wallpaper-adjust|playtime)$" },
     no_anim = true
 })

@@ -655,6 +655,8 @@
   {"modulo": "temas", "codigo": "cursor_error_instalar", "texto": "Couldn't install {pkg}"},
   {"modulo": "temas", "codigo": "obtener_cursores", "texto": "Get cursors"},
   {"modulo": "temas", "codigo": "obtener_cursores_tooltip", "texto": "Cursor themes from the repositories and the KDE Store, with preview"},
+  {"modulo": "temas", "codigo": "cursor_tab_instalados", "texto": "Installed"},
+  {"modulo": "temas", "codigo": "panel_regresar", "texto": "Back"},
   {"modulo": "temas", "codigo": "cursor_tab_repos", "texto": "Repositories"},
   {"modulo": "temas", "codigo": "cursor_tab_tienda", "texto": "KDE Store"},
   {"modulo": "temas", "codigo": "cursor_buscar", "texto": "Search the KDE Store…"},
