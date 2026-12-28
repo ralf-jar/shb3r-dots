@@ -17,6 +17,7 @@ from i18n import t
 from waybar_lib import load_module_css
 
 CSS_FILE = os.path.join(SCRIPT_DIR, "font_panel.css")
+ROW_HEIGHT = 1.4
 
 
 def _icon_button(icon, tooltip):
@@ -26,6 +27,45 @@ def _icon_button(icon, tooltip):
     btn.set_valign(Gtk.Align.CENTER)
     btn.get_style_context().add_class("font-panel-btn")
     return btn
+
+
+class FontName(Gtk.DrawingArea):
+    """Nombre de una familia escrito en su propia letra. Con un Gtk.Label
+    GTK carga y mide todas las fuentes al abrir (~2 s con 335 familias);
+    este tiene alto fijo y solo carga la suya al quedar a la vista."""
+
+    def __init__(self, family):
+        super().__init__()
+        self._family = family
+        self._layout = None
+        self.get_style_context().add_class("font-panel-name")
+        self.connect("draw", self._on_draw)
+        self.connect("style-updated", self._on_style_updated)
+
+    def _font(self):
+        return self.get_style_context().get_property("font", self.get_state_flags())
+
+    def _on_style_updated(self, _widget):
+        self._layout = None
+        size = self._font().get_size() / Pango.SCALE
+        self.set_size_request(-1, round(size * ROW_HEIGHT))
+
+    def _on_draw(self, _widget, cr):
+        visible, _rect = Gdk.cairo_get_clip_rectangle(cr)
+        if not visible:
+            return False
+        if self._layout is None:
+            font = self._font().copy()
+            font.set_family(self._family)
+            self._layout = self.create_pango_layout(self._family)
+            self._layout.set_font_description(font)
+            self._layout.set_ellipsize(Pango.EllipsizeMode.END)
+            self._layout.set_single_paragraph_mode(True)
+        self._layout.set_width(self.get_allocated_width() * Pango.SCALE)
+        height = self._layout.get_pixel_size()[1]
+        Gtk.render_layout(self.get_style_context(), cr, 0,
+                          (self.get_allocated_height() - height) / 2, self._layout)
+        return False
 
 
 class FontPanel(Gtk.Box):
@@ -105,14 +145,9 @@ class FontPanel(Gtk.Box):
     def _fill(self):
         self._families = {f.get_name(): f for f in PangoCairo.FontMap.get_default().list_families()}
         for name in sorted(self._families, key=str.casefold):
-            label = Gtk.Label(xalign=0)
-            escaped = GLib.markup_escape_text(name)
-            label.set_markup(f'<span font_family="{escaped}">{escaped}</span>')
-            label.set_ellipsize(Pango.EllipsizeMode.END)
-            label.set_max_width_chars(1)
             row = Gtk.ListBoxRow()
             row.family = name
-            row.add(label)
+            row.add(FontName(name))
             self._list.add(row)
         self._list.show_all()
 
