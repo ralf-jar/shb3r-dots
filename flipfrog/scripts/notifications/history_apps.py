@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Qué aplicaciones guardan sus notificaciones en el historial de dunst.
-Una app excluida se sigue mostrando, solo no se registra (regla
-`history_ignore`). Las reglas van en dunstrc.d/, aparte de dunstrc. Sin
-GTK."""
+"""Qué aplicaciones pueden notificar. Una app silenciada no se muestra
+(`skip_display`) ni queda en el historial (`history_ignore`). Las reglas
+de dunst van en dunstrc.d/, aparte de dunstrc. Sin GTK."""
 import json
 import os
 import re
@@ -21,7 +20,7 @@ _lock = threading.Lock()
 
 
 def load():
-    """{"seen": [apps que han notificado], "ignored": [apps excluidas]}"""
+    """{"seen": [apps que han notificado], "ignored": [apps silenciadas]}"""
     try:
         with open(STATE_FILE) as f:
             data = json.load(f)
@@ -52,15 +51,16 @@ def _pattern(app):
 
 
 def _rules(ignored):
-    return "".join(f'[flipfrog_history_{i}]\n    appname = "{_pattern(app)}"\n    history_ignore = yes\n\n'
+    return "".join(f'[flipfrog_history_{i}]\n    appname = "{_pattern(app)}"\n'
+                   "    skip_display = yes\n    history_ignore = yes\n\n"
                    for i, app in enumerate(ignored))
 
 
-def set_recorded(app, recorded):
+def set_allowed(app, allowed):
     with _lock:
         state = load()
         ignored = set(state["ignored"])
-        (ignored.discard if recorded else ignored.add)(app)
+        (ignored.discard if allowed else ignored.add)(app)
         state["ignored"] = sorted(ignored, key=str.casefold)
         _save(state)
         common.atomic_write(RULES_FILE, _rules(state["ignored"]))
