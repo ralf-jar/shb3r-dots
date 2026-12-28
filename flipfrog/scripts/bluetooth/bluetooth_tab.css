@@ -28,7 +28,7 @@
 
 .bluetooth-status-label {
     color: @myforegroundhover;
-    font-size: 13px;
+    font-size: 12px;
     font-style: italic;
     margin: 2px 2px 6px 2px;
 }
@@ -110,7 +110,7 @@
 
 .bluetooth-device-name {
     color: @myforeground;
-    font-size: 14px;
+    font-size: 13px;
 }
 
 /* Botón "Auto" por fila (_make_autoconnect_toggle) -- marca ese
@@ -123,7 +123,7 @@
     color: @myforeground;
     border: none;
     border-radius: 5px;
-    font-size: 13px;
+    font-size: 12px;
     padding: 2px 8px;
 }
 .bluetooth-autoconnect-btn:hover {

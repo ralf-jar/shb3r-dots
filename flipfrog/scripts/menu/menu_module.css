@@ -33,7 +33,7 @@
 #menu-column-title {
     color: @myforegroundhover;
     font-weight: 700;
-    font-size: 14px;
+    font-size: 13px;
     margin-bottom: -2px;
 }
 
@@ -70,7 +70,7 @@
 }
 
 #menu-app-list row label {
-    font-size: 12px;
+    font-size: 11px;
 }
 
 /* Box: panel único de edición/creación (_build_editor_panel) -- sin
@@ -99,7 +99,7 @@
 
 #menu-editor-title {
     color: @myforegroundhover;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
 }
 

@@ -26,7 +26,7 @@
     padding: 6px 10px;
 }
 .gf-result-btn label {
-    font-size: 15px;
+    font-size: 14px;
 }
 .gf-result-btn:hover {
     background-color: @mybackgroundhover;
@@ -55,7 +55,7 @@
     color: @myforegroundhover;
 }
 .gf-load-more-btn label {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -85,14 +85,14 @@
 .gf-family {
     color: @myforegroundhover;
     font-weight: 800;
-    font-size: 15px;
+    font-size: 14px;
     margin-bottom: 6px;
 }
 
 /* Label: "Aa Bb Cc" -- muestra grande en la fuente elegida (google_fonts_panel.py) */
 label.gf-specimen {
     color: @myforeground;
-    font-size: 32px;
+    font-size: 31px;
     margin-bottom: 4px;
 }
 
@@ -100,7 +100,7 @@ label.gf-specimen {
    elegida (google_fonts_panel.py) */
 label.gf-pangram {
     color: @myforeground;
-    font-size: 15px;
+    font-size: 14px;
     opacity: 0.85;
 }
 
@@ -108,7 +108,7 @@ label.gf-pangram {
 .gf-status {
     color: @myforeground;
     opacity: 0.75;
-    font-size: 14px;
+    font-size: 13px;
 }
 
 /* Button: "Descargar e instalar" (google_fonts_panel.py) */
@@ -123,7 +123,7 @@ label.gf-pangram {
     border-radius: 5px;
 }
 .install-btn label {
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 700;
 }
 .install-btn:disabled {

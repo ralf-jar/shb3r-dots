@@ -34,7 +34,7 @@
 
 .monitor-field-label {
     color: @myforegroundhover;
-    font-size: 14px;
+    font-size: 13px;
 }
 
 .monitor-panel spinbutton entry {
@@ -94,7 +94,7 @@
 
 #monitor-section-title {
     color: @myforegroundhover;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
 }
 
@@ -105,7 +105,7 @@
 
 .monitor-status-label {
     color: @myforeground;
-    font-size: 14px;
+    font-size: 13px;
     opacity: 0.85;
 }
 

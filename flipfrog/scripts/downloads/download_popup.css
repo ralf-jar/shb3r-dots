@@ -15,14 +15,14 @@ window {
 #dl-title {
     color: @myforegroundhover;
     font-weight: 900;
-    font-size: 17px;
+    font-size: 16px;
 }
 
 /* Chip con el total de la cola, mismo look que #keybinds-count. */
 #dl-count {
     color: @mybackground;
     background-color: alpha(@myforegroundhover, 0.55);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 800;
     border-radius: 5px;
     padding: 1px 8px;
@@ -31,7 +31,7 @@ window {
 /* "ENLACES"/"COLA" -- mismo criterio que .keybinds-section-title. */
 .dl-section-title {
     color: @myforegroundhover;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 1px;
     opacity: 0.8;
@@ -49,7 +49,7 @@ window {
     background-color: transparent;
     color: @myforeground;
     font-family: monospace;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 #dl-textview {
@@ -100,13 +100,13 @@ window {
 
 .dl-feedback {
     color: @myforegroundhover;
-    font-size: 12px;
+    font-size: 11px;
     margin-top: 4px;
 }
 
 .dl-summary {
     color: @myforeground;
-    font-size: 12px;
+    font-size: 11px;
     opacity: 0.8;
 }
 
@@ -140,13 +140,13 @@ window {
 
 .dl-status {
     color: @myforeground;
-    font-size: 12px;
+    font-size: 11px;
     opacity: 0.7;
 }
 
 .dl-detail {
     color: @myforeground;
-    font-size: 11px;
+    font-size: 10px;
     font-family: monospace;
     opacity: 0.65;
 }

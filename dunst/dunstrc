@@ -30,7 +30,7 @@
     gap_size = 10
     separator_color = frame
     sort = yes
-    font = Monaspace Krypton NF, Symbols Nerd Font Ultra-Bold 9
+    font = Monaspace Krypton NF, Symbols Nerd Font Bold 9
     line_height = 0
     markup = full
     format = "<b>%s</b>: %b"

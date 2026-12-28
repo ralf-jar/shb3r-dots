@@ -17,13 +17,13 @@ window {
 /* Label: "Salidas de Audio" (sink-selector.py) */
 #header {
     color: @myforeground;
-    font-size: 15px;
+    font-size: 14px;
     margin-bottom: 14px;
 }
 
 #header {
     color: @myforegroundhover;
-    font-size: 15px;
+    font-size: 14px;
     margin-bottom: 10px;
     font-weight: 800;
 }

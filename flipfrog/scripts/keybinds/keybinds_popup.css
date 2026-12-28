@@ -20,14 +20,14 @@ window {
 #keybinds-title {
     color: @myforegroundhover;
     font-weight: 900;
-    font-size: 17px;
+    font-size: 16px;
 }
 
 /* Label: total de atajos, chip chico al lado del título */
 #keybinds-count {
     color: @mybackground;
     background-color: alpha(@myforegroundhover, 0.55);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 800;
     border-radius: 5px;
     padding: 1px 8px;
@@ -50,7 +50,7 @@ window {
    theme-editor.css / #panel-subtitle en dashboard.css. */
 .keybinds-section-title {
     color: @myforegroundhover;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 1px;
     opacity: 0.8;
@@ -108,7 +108,7 @@ window {
     background-color: alpha(@myforegroundhover, 0.14);
     border: 1px solid alpha(@myforegroundhover, 0.35);
     font-weight: 700;
-    font-size: 12px;
+    font-size: 11px;
     font-family: monospace;
     border-radius: 5px;
     padding: 3px 7px;
@@ -120,7 +120,7 @@ window {
 
 .keybinds-desc {
     color: @myforeground;
-    font-size: 14px;
+    font-size: 13px;
 }
 
 /* Solo con --welcome (autostart tras instalar): pista + switch para no
@@ -131,6 +131,6 @@ window {
 
 .keybinds-welcome-hint {
     color: @myforeground;
-    font-size: 14px;
+    font-size: 13px;
     opacity: 0.8;
 }

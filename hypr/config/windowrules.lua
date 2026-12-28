@@ -491,3 +491,7 @@ hl.layer_rule({
     match = { namespace = "^(dashboard|calendar|calendar-sync|volume-mixer|volume-simple|sink-selector|brightness|google-fonts|firewall-popup|firewall-log|keybinds-popup|download-popup|alarms|bandcamp-radio|disk-usage|services-popup|app-launcher|audiobook-popup|vpn-config|notification-history|wallpaper-adjust|playtime)$" },
     no_anim = true
 })
+
+-- Sesion de Claude que escucha el canal /claude de ArtReason: arranca oculta
+-- en un workspace especial; SUPER+C la muestra/oculta (personal.lua).
+hl.window_rule({ match = { class = "^(claude-escucha)$" }, workspace = "special:claude silent" })

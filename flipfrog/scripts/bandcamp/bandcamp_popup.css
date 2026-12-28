@@ -38,7 +38,7 @@ window {
     box-shadow: none;
     outline: none;
     font-weight: 700;
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .tab-btn:hover {
@@ -82,7 +82,7 @@ combobox button {
    pedido explícito del usuario, ahora vive justo debajo del buscador. */
 #status-label {
     color: alpha(@myforeground, 0.85);
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
     margin-bottom: 10px;
 }
@@ -117,7 +117,7 @@ combobox button {
 #title-label {
     color: @myforeground;
     font-weight: 800;
-    font-size: 22px;
+    font-size: 21px;
 }
 
 /* artist_label/album_label son Gtk.Button (_build_info_button en
@@ -146,13 +146,13 @@ combobox button {
 
 /* El "font-size" de arriba no alcanza -- artist_label/album_label son
    Gtk.Button con un Gtk.Label adentro (_build_info_button), y el "*"
-   universal de flipfrog/themer/global.css fija font-size:15px directo en cada
+   universal de flipfrog/themer/global.css fija font-size:14px directo en cada
    nodo label, ganándole a lo que se declare en el botón ancestro (ver
    "Gotchas transversales" en CLAUDE.md: una regla que matchea directo
    un nodo gana sobre una heredada, sin importar especificidad). Hay que
    pisarlo en el label mismo. */
 #artist-label label, #album-label label {
-    font-size: 19px;
+    font-size: 18px;
 }
 
 #artist-label:hover {
@@ -232,7 +232,7 @@ button:focus {
     color: alpha(@myforeground, 0.85);
     border-radius: 5px;
     padding: 3px 10px;
-    font-size: 12px;
+    font-size: 11px;
     margin: 2px;
 }
 
@@ -331,7 +331,7 @@ button:focus {
     color: alpha(@myforeground, 0.85);
     border-radius: 5px;
     padding: 4px 12px;
-    font-size: 13px;
+    font-size: 12px;
     margin: 2px;
 }
 
@@ -352,7 +352,7 @@ button:focus {
     color: alpha(@myforeground, 0.85);
     border-radius: 5px;
     padding: 3px 10px;
-    font-size: 12px;
+    font-size: 11px;
     margin: 2px;
 }
 
@@ -404,7 +404,7 @@ button:focus {
     color: alpha(@myforeground, 0.85);
     border-radius: 5px 0 0 5px;
     padding: 3px 10px;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .tag-label-btn:hover {
@@ -418,7 +418,7 @@ button:focus {
     color: @myforegroundhover2;
     border-radius: 0 5px 5px 0;
     padding: 3px 8px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 900;
 }
 
@@ -442,7 +442,7 @@ button:focus {
 
 #recs-header label, #artist-albums-header label, #tags-header label, #local-tracks-header label {
     color: alpha(@myforeground, 0.75);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -458,7 +458,7 @@ button:focus {
    you may also like:") -- texto real de Bandcamp, se muestra tal cual. */
 .recs-subtitle {
     color: alpha(@myforeground, 0.55);
-    font-size: 13px;
+    font-size: 12px;
     margin-top: 2px;
 }
 
@@ -526,7 +526,7 @@ button:focus {
    esa fecha disponible (ver comentario en bandcamp_popup.py). */
 .album-chip-year {
     color: alpha(@myforeground, 0.5);
-    font-size: 11px;
+    font-size: 10px;
 }
 
 /* Pista puntual que arrancaría (catálogo elegible, discover/wishlist --
@@ -534,7 +534,7 @@ button:focus {
    .album-chip-year, texto libre en vez de un año. */
 .album-chip-subtitle {
     color: alpha(@myforeground, 0.5);
-    font-size: 11px;
+    font-size: 10px;
 }
 
 /* Barra de progreso (bandcamp_popup.py, progress_scale/time_label) -- ahora
@@ -590,7 +590,7 @@ button:focus {
    combinado "0:00 / 0:00" a la derecha. */
 #elapsed-label, #total-label {
     color: alpha(@myforeground, 0.6);
-    font-size: 13px;
+    font-size: 12px;
 }
 
 /* Ya no es la última fila de la ventana (ahora bottom_row, dentro de
@@ -724,7 +724,7 @@ button:focus {
 
 .favorites-section-title {
     color: alpha(@myforeground, 0.75);
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 700;
     margin-top: 10px;
     margin-bottom: 6px;
@@ -732,7 +732,7 @@ button:focus {
 
 .favorites-empty-label {
     color: alpha(@myforeground, 0.5);
-    font-size: 13px;
+    font-size: 12px;
     margin-bottom: 8px;
 }
 
@@ -760,12 +760,12 @@ button:focus {
 .favorite-row-title {
     color: @myforeground;
     font-weight: 700;
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .favorite-row-subtitle {
     color: alpha(@myforeground, 0.6);
-    font-size: 13px;
+    font-size: 12px;
 }
 
 .favorite-play-btn, .favorite-remove-btn {
@@ -805,12 +805,12 @@ button:focus {
 
 .local-track-num {
     color: alpha(@myforeground, 0.45);
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .local-track-title {
     color: @myforeground;
-    font-size: 13px;
+    font-size: 12px;
 }
 
 #local-tracks-list row.current .local-track-num,

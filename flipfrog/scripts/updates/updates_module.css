@@ -28,5 +28,5 @@
    es un detalle del total de arriba, no un dato al mismo nivel. */
 .updates-badge-aur {
     color: alpha(@myforegroundhover2, 0.65);
-    font-size: 13px;
+    font-size: 12px;
 }

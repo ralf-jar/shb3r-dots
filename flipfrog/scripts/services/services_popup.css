@@ -89,7 +89,7 @@ entry {
 #services-hint {
     color: @myforeground;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 12px;
     margin-bottom: 10px;
 }
 
@@ -99,7 +99,7 @@ entry {
 #autostart-hint {
     color: @myforeground;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 12px;
     margin-bottom: 10px;
 }
 
@@ -135,7 +135,7 @@ entry {
    mismo criterio que un `title=` subrayado en HTML. */
 .services-name {
     color: @myforeground;
-    font-size: 14px;
+    font-size: 13px;
     border-bottom: 1px dotted alpha(@myforegroundhover, 0.5);
 }
 
@@ -151,7 +151,7 @@ entry {
     background-color: @mybackground;
     border: none;
     border-radius: 5px;
-    font-size: 13px;
+    font-size: 12px;
     padding: 3px 10px;
 }
 .services-enable-btn:hover,
@@ -172,7 +172,7 @@ entry {
 .services-status-label {
     color: @myforeground;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 12px;
 }
 
 /* Button: ícono de copiar (services_popup.py, _on_copy_clicked) --

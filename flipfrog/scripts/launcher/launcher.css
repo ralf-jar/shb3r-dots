@@ -26,7 +26,7 @@ entry {
    extra para que el texto no quede debajo del botón A-Z/Categorías
    superpuesto. */
 #launcher-search {
-    font-size: 15px;
+    font-size: 14px;
     padding: 8px 44px 8px 14px;
     margin-bottom: 4px;
 }
@@ -94,7 +94,7 @@ entry {
    categoría en modo Categorías). */
 .launcher-section-title {
     color: @myforegroundhover;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: bold;
     margin-top: 15px;
     margin-bottom: 4px;
@@ -115,7 +115,7 @@ entry {
 /* Label con el nombre de la app dentro de .launcher-app-cell. */
 .launcher-app-label {
     color: @myforeground;
-    font-size: 15px;
+    font-size: 14px;
     margin: 5px 0px;
     transition: color 350ms ease;
 }
@@ -142,7 +142,7 @@ entry {
 .launcher-command-hint {
     color: @myforegroundhover;
     font-family: monospace;
-    font-size: 17px;
+    font-size: 16px;
     margin-top: 20px;
 }
 
@@ -182,7 +182,7 @@ entry {
     border-radius: 5px;
     box-shadow: none;
     color: @myforeground;
-    font-size: 15px;
+    font-size: 14px;
     margin: 18px 0px 6px 0px;
     padding: 10px;
 }
@@ -193,7 +193,7 @@ entry {
 }
 
 .launcher-extras-btn label {
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .launcher-extras-back,
@@ -206,7 +206,7 @@ entry {
 }
 
 .launcher-extras-back label {
-    font-size: 20px;
+    font-size: 19px;
 }
 
 .launcher-extras-back:hover,
@@ -231,7 +231,7 @@ entry {
 
 .launcher-extras-title {
     color: @myforegroundhover;
-    font-size: 18px;
+    font-size: 17px;
     font-weight: bold;
 }
 
@@ -247,12 +247,12 @@ entry {
 
 .launcher-extra-name {
     color: @myforeground;
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .launcher-extra-desc {
     color: alpha(@myforeground, 0.6);
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .launcher-extra-row:disabled .launcher-extra-name {

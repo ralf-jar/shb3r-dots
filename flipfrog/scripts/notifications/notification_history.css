@@ -15,7 +15,7 @@ window {
 #nh-title {
     color: @myforegroundhover;
     font-weight: 900;
-    font-size: 17px;
+    font-size: 16px;
 }
 
 #nh-apps-title {
@@ -26,7 +26,7 @@ window {
 #nh-count {
     color: @mybackground;
     background-color: alpha(@myforegroundhover, 0.55);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 800;
     border-radius: 5px;
     padding: 1px 8px;
@@ -34,7 +34,7 @@ window {
 
 .nh-dnd-label {
     color: @myforeground;
-    font-size: 12px;
+    font-size: 11px;
     opacity: 0.8;
 }
 
@@ -51,7 +51,7 @@ window {
 /* "HOY"/"AYER" -- mismo criterio que .keybinds-section-title. */
 .nh-day {
     color: @myforegroundhover;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 1px;
     opacity: 0.8;
@@ -81,13 +81,13 @@ window {
 
 .nh-app {
     color: @myforegroundhover;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
 }
 
 .nh-time {
     color: @myforeground;
-    font-size: 11px;
+    font-size: 10px;
     opacity: 0.6;
 }
 
@@ -98,7 +98,7 @@ window {
 
 .nh-body {
     color: @myforeground;
-    font-size: 12px;
+    font-size: 11px;
     opacity: 0.8;
 }
 
@@ -139,7 +139,7 @@ button:focus {
     color: @myforeground;
     border: none;
     box-shadow: none;
-    font-size: 11px;
+    font-size: 10px;
     padding: 1px 6px;
     min-width: 0;
     min-height: 0;
@@ -147,7 +147,7 @@ button:focus {
 }
 
 .nh-clear-btn label {
-    font-size: 11px;
+    font-size: 10px;
 }
 
 .nh-clear-btn:hover {

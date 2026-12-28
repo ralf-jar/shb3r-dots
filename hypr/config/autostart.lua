@@ -76,6 +76,10 @@ hl.on("hyprland.start", function ()
     -- name: Proton VPN (autoconectar)
     -- hl.exec_cmd("protonvpn connect")
 
+    -- Sesion de Claude Code que escucha el canal /claude del servidor (ArtReason).
+    -- name: Claude (canal /claude)
+    hl.exec_cmd("kitty --class claude-escucha --title 'Claude · canal /claude' " .. home .. "/Documentos/artreason/claude-escucha.sh")
+
     -- Sonido automatico: dispositivos y retraso configurables desde la
     -- pestaña "Bluetooth" del dashboard (flipfrog/scripts/bluetooth/), ya
     -- no un MAC fijo acá -- ver bluetooth_autoconnect.py

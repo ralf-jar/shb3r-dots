@@ -14,12 +14,12 @@ window {
 #vpn-title:backdrop {
     color: @myforegroundhover;
     font-weight: 900;
-    font-size: 17px;
+    font-size: 16px;
 }
 
 #vpn-in-use {
     color: @myforeground;
-    font-size: 13px;
+    font-size: 12px;
     margin-bottom: 14px;
 }
 
@@ -29,7 +29,7 @@ window {
 
 #vpn-readonly {
     color: alpha(@myforeground, 0.6);
-    font-size: 12px;
+    font-size: 11px;
     margin-bottom: 6px;
 }
 
@@ -39,7 +39,7 @@ window {
 
 .vpn-field-label {
     color: @myforeground;
-    font-size: 13px;
+    font-size: 12px;
 }
 
 entry {
@@ -110,5 +110,5 @@ button:focus {
 #vpn-result {
     color: @myforeground;
     font-weight: 600;
-    font-size: 13px;
+    font-size: 12px;
 }
