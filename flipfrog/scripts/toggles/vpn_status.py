@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(SCRIPT_DIR, "..", "vpn"))
 import vpn_profiles
 from i18n import t
 
-ICON = "󰦝"  # nf-md-shield_lock
+ICON = "ff-vpn-symbolic"  # SVG en bar/icons/
 TIMEOUT = 3
 
 
@@ -34,10 +34,10 @@ def _connection_name(iface):
 def status():
     profile = vpn_profiles.active_profile()
     if not vpn_profiles.is_connected(profile, fast=True):
-        return {"text": "", "tooltip": "", "class": "off"}
+        return {"icon": None, "tooltip": "", "class": "off"}
     iface = profile["interface"].strip()
     detail = (_connection_name(iface) if iface else None) or profile["name"]
-    return {"text": ICON, "tooltip": f"{t('sistema', 'vpn_conectada')}\n{detail}", "class": ""}
+    return {"icon": ICON, "tooltip": f"{t('sistema', 'vpn_conectada')}\n{detail}", "class": ""}
 
 
 def main():

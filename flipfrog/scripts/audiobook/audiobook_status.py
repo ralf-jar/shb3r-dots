@@ -12,8 +12,8 @@ sys.path.insert(0, os.path.join(SCRIPT_DIR, ".."))
 import audiobook_ipc
 from i18n import t
 
-ICON = "󱓷"  # nf-md-book_open_variant
-OFF = {"text": "", "tooltip": "", "class": "off"}
+ICON = "ff-audiobook-symbolic"  # SVG en bar/icons/
+OFF = {"icon": None, "tooltip": "", "class": "off"}
 
 
 def status():
@@ -24,7 +24,7 @@ def status():
     if not player or player.get("paused"):
         return OFF
     title = player.get("title")
-    return {"text": ICON, "class": "",
+    return {"icon": ICON, "class": "",
             "tooltip": t("audiolibros", "reproduciendo", title=title) if title else ""}
 
 

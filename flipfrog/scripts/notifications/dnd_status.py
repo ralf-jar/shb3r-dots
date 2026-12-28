@@ -12,13 +12,13 @@ sys.path.insert(0, os.path.join(SCRIPT_DIR, ".."))
 import dnd_state
 from i18n import t
 
-ICON = "󰂛"  # nf-md-bell_off
+ICON = "ff-dnd-symbolic"  # SVG en bar/icons/
 
 
 def status():
     if not dnd_state.is_paused():
-        return {"text": "", "tooltip": "", "class": "off"}
-    return {"text": ICON, "tooltip": t("notificaciones", "dnd_activo"), "class": ""}
+        return {"icon": None, "tooltip": "", "class": "off"}
+    return {"icon": ICON, "tooltip": t("notificaciones", "dnd_activo"), "class": ""}
 
 
 def main():
