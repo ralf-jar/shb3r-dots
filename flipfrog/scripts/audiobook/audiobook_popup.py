@@ -17,13 +17,14 @@ import time
 import cairo
 import gi
 gi.require_version("Gtk", "3.0")
-gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango, PangoCairo
+from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(SCRIPT_DIR))
+sys.path.insert(0, os.path.join(SCRIPT_DIR, "..", "fonts"))
 from waybar_lib import kill_group, kill_existing, build_layer_window, position_fixed_top, after_open_animation, confirm_button
 from common import theme_color_rgba
+from font_panel import FontPanel
 from i18n import t
 import audiobook_ipc
 import audiobook_library as library
@@ -281,7 +282,7 @@ class AudiobookPopup:
         self.window.show_all()
         self.stack.set_visible_child_name("library")
         if self.text_panel.get_reveal_child():
-            self._on_text_panel_show()
+            self.font_panel.refresh()
 
         self._reload_library()
         threading.Thread(target=self._start_daemon, daemon=True).start()
@@ -678,44 +679,13 @@ class AudiobookPopup:
         revealer = Gtk.Revealer()
         revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_LEFT)
         revealer.set_hexpand(False)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        box.set_name("ab-text-panel")
+        self.font_panel = FontPanel(
+            get_family=self._font_family, get_size=self._font_px,
+            on_family=self._on_font_chosen, on_size=self._on_font_size, on_reset=self._on_text_reset,
+            size_range=(FONT_SIZE_MIN, FONT_SIZE_MAX), reset_text=t("fuentes", "letra_restablecer"))
+        self.font_panel.set_name("ab-text-panel")
 
-        size_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        size_row.pack_start(Gtk.Label(label=t("audiolibros", "tamano_letra"), xalign=0), True, True, 0)
-        smaller = _icon_button("list-remove-symbolic", t("audiolibros", "letra_menor"))
-        smaller.connect("clicked", lambda _b: self._change_font_size(-1))
-        size_row.pack_start(smaller, False, False, 0)
-        self.size_label = Gtk.Label()
-        self.size_label.set_width_chars(5)
-        size_row.pack_start(self.size_label, False, False, 0)
-        larger = _icon_button("list-add-symbolic", t("audiolibros", "letra_mayor"))
-        larger.connect("clicked", lambda _b: self._change_font_size(1))
-        size_row.pack_start(larger, False, False, 0)
-        box.pack_start(size_row, False, False, 0)
-
-        self.font_search = Gtk.SearchEntry()
-        self.font_search.set_placeholder_text(t("audiolibros", "buscar_letra"))
-        self.font_search.connect("search-changed", lambda _e: self.font_list.invalidate_filter())
-        box.pack_start(self.font_search, False, False, 0)
-
-        self.font_list = Gtk.ListBox()
-        self.font_list.set_selection_mode(Gtk.SelectionMode.NONE)
-        self.font_list.get_style_context().add_class("ab-font-list")
-        self.font_list.set_filter_func(self._font_row_visible)
-        self.font_list.connect("row-activated", self._on_font_chosen)
-        self.font_scroller = Gtk.ScrolledWindow()
-        self.font_scroller.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.AUTOMATIC)
-        self.font_scroller.set_vexpand(True)
-        self.font_scroller.add(self.font_list)
-        box.pack_start(self.font_scroller, True, True, 0)
-
-        reset = Gtk.Button(label=t("audiolibros", "letra_restablecer"))
-        reset.get_style_context().add_class("ab-text-reset")
-        reset.connect("clicked", self._on_text_reset)
-        box.pack_start(reset, False, False, 0)
-
-        revealer.add(box)
+        revealer.add(self.font_panel)
         return revealer
 
     def _toggle_text_panel(self):
@@ -724,8 +694,8 @@ class AudiobookPopup:
         self.reader_prefs["text_panel"] = show
         self._save_reader_prefs()
         if show:
-            self._on_text_panel_show()
-            self.font_search.grab_focus()
+            self.font_panel.refresh()
+            self.font_panel.search.grab_focus()
         else:
             self.window.set_focus(None)
 
@@ -762,85 +732,26 @@ class AudiobookPopup:
             self.reader_prefs["sidebar"] = show
             self._save_reader_prefs()
 
-    def _fill_font_list(self):
-        families = sorted({f.get_name() for f in PangoCairo.FontMap.get_default().list_families()},
-                          key=str.casefold)
-        for name in families:
-            label = Gtk.Label(xalign=0)
-            label.set_markup('<span font_family="%s">%s</span>' % (
-                GLib.markup_escape_text(name), GLib.markup_escape_text(name)))
-            label.set_ellipsize(Pango.EllipsizeMode.END)
-            label.set_max_width_chars(1)
-            row = Gtk.ListBoxRow()
-            row.family = name
-            row.add(label)
-            self.font_list.add(row)
-        self.font_list.show_all()
+    def _font_family(self):
+        return self.reader_prefs["font"] or self._text_font().get_family().split(",")[0]
 
-    def _font_row_visible(self, row):
-        return self.font_search.get_text().casefold() in row.family.casefold()
-
-    def _mark_font_rows(self):
-        current = self.reader_prefs["font"] or self._text_font().get_family().split(",")[0]
-        selected = None
-        for row in self.font_list.get_children():
-            ctx = row.get_style_context()
-            if row.family == current:
-                ctx.add_class("selected-font")
-                selected = row
-            else:
-                ctx.remove_class("selected-font")
-        return selected
-
-    def _on_text_panel_show(self):
-        self.size_label.set_text(f"{self._font_px()} px")
-        if not self.font_list.get_children():
-            self._fill_font_list()
-        self.font_search.set_text("")
-        selected = self._mark_font_rows()
-        if selected:
-            GLib.idle_add(self._scroll_font_into_view, selected)
-
-    def _scroll_font_into_view(self, row):
-        alloc = row.get_allocation()
-        adj = self.font_scroller.get_vadjustment()
-        adj.set_value(max(0, alloc.y - (adj.get_page_size() - alloc.height) / 2))
-        return False
-
-    def _change_font_size(self, delta):
-        size = max(FONT_SIZE_MIN, min(FONT_SIZE_MAX, self._font_px() + delta))
+    def _on_font_size(self, size):
         self.reader_prefs["size"] = size
-        self.size_label.set_text(f"{size} px")
         self._save_text_style()
 
-    def _on_font_chosen(self, _list, row):
-        self.reader_prefs["font"] = row.family
+    def _on_font_chosen(self, family):
+        self.reader_prefs["font"] = family
         self._save_text_style()
-        self._mark_font_rows()
 
     def _on_font_key(self, event):
         if event.keyval in (Gdk.KEY_Escape, Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             self._toggle_text_panel()
             return True
-        if event.keyval not in (Gdk.KEY_Up, Gdk.KEY_Down):
-            return False
-        rows = [r for r in self.font_list.get_children() if self._font_row_visible(r)]
-        if not rows:
-            return True
-        current = [i for i, r in enumerate(rows) if r.get_style_context().has_class("selected-font")]
-        if not current:
-            index = 0
-        else:
-            step = 1 if event.keyval == Gdk.KEY_Down else -1
-            index = max(0, min(len(rows) - 1, current[0] + step))
-        self._on_font_chosen(None, rows[index])
-        self._scroll_font_into_view(rows[index])
-        return True
+        return self.font_panel.handle_key(event)
 
-    def _on_text_reset(self, _btn):
+    def _on_text_reset(self):
         self.reader_prefs.update(font=None, size=None)
         self._save_text_style()
-        self._on_text_panel_show()
 
     def _build_player_bar(self):
         bar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -1373,7 +1284,7 @@ class AudiobookPopup:
         if ctrl and event.keyval == Gdk.KEY_f and self.stack.get_visible_child_name() == "reader":
             self._open_search()
             return True
-        if self.text_panel.get_reveal_child() and self.font_search.has_focus():
+        if self.text_panel.get_reveal_child() and self.font_panel.search.has_focus():
             if self._on_font_key(event):
                 return True
         focus = self.window.get_focus()
@@ -1392,10 +1303,10 @@ class AudiobookPopup:
             return False
         if ctrl:
             if event.keyval in (Gdk.KEY_plus, Gdk.KEY_equal, Gdk.KEY_KP_Add):
-                self._change_font_size(1)
+                self.font_panel.change_size(1)
                 return True
             if event.keyval in (Gdk.KEY_minus, Gdk.KEY_KP_Subtract):
-                self._change_font_size(-1)
+                self.font_panel.change_size(-1)
                 return True
         if event.keyval == Gdk.KEY_space:
             self.command("toggle_pause")

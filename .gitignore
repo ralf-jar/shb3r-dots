@@ -92,6 +92,7 @@
 /flipfrog/themer/corner-radius.json
 /flipfrog/themer/hypr-look.json
 /flipfrog/themer/font-size.json
+/flipfrog/themer/font-weight.json
 # extensión de tema generada por sync_brave.py (+ caché que escribe Brave):
 /flipfrog/themer/brave/
 # solo el tema por defecto va versionado; el resto son temas propios
