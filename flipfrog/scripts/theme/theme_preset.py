@@ -33,6 +33,7 @@ from i18n import t
 PREFIX = "/* preset:"
 LINE_RE = re.compile(r"^/\*\s*preset:\s*(.+?)\s*\*/$")
 
+THEMES_DIR = os.path.join(THEMER_DIR, "themes")
 GLOBAL_CSS = os.path.join(THEMER_DIR, "global.css")
 DUNSTRC = os.path.normpath(os.path.join(THEMER_DIR, "..", "..", "dunst", "dunstrc"))
 DUNST_FONT_RE = re.compile(r"^(\s*font\s*=\s*).*?(\s+\d+(?:\.\d+)?)\s*$", re.MULTILINE)
@@ -154,6 +155,29 @@ def read_preset(theme_path):
                 return None, False
             return (data if isinstance(data, dict) else None), True
     return None, True
+
+
+def themes_with_preset():
+    """Rutas de los temas que traen configuración; los demás no tocan la
+    fuente al aplicarse."""
+    paths = [os.path.join(THEMES_DIR, f) for f in sorted(os.listdir(THEMES_DIR)) if f.endswith(".theme")]
+    return [p for p in paths if read_preset(p)[0] is not None]
+
+
+def set_font_in_themes(family, size, weight):
+    """Guarda la fuente en los temas que traen configuración, sin tocar el
+    resto de su contenido. Devuelve cuántos."""
+    paths = themes_with_preset()
+    for path in paths:
+        preset, _ok = read_preset(path)
+        preset["look"] = {**(preset.get("look") or {}),
+                          "font_family": family, "font_size": size, "font_weight": weight}
+        with open(path) as f:
+            lines = f.read().split("\n")
+        index = next(i for i, line in enumerate(lines[:2]) if LINE_RE.match(line))
+        lines[index] = preset_line(preset)
+        common.atomic_write(path, "\n".join(lines))
+    return len(paths)
 
 
 def _set(values, key):

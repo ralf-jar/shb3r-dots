@@ -16,3 +16,8 @@ window {
     font-weight: 800;
     margin-bottom: 12px;
 }
+
+/* Segundo clic de "Aplicar a todos los temas" */
+.font-panel-reset.confirm-armed {
+    color: @myforegroundhover;
+}
