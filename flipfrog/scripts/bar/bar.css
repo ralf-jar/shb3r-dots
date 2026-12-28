@@ -310,11 +310,6 @@ tooltip label {
     margin: 0 15px;
     min-width: 20px;
     min-height: 20px;
-    font-weight: 800;
-    font-size: 12px;
-}
-
-#power {
     color: @myforegroundhover2;
 }
 

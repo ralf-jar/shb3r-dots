@@ -219,8 +219,8 @@ class BarWindow(Gtk.Window):
         _add_class(clock_label, "pill")
 
         right.pack_start(self._right_cluster(state)[0], False, False, 0)
-        power, power_label = bar_modules.power_module()
-        _add_class(power_label, "pill")
+        power, power_image = bar_modules.power_module()
+        _add_class(power_image, "pill")
         right.pack_start(power, False, False, 0)
 
         root.pack_start(left, False, False, 0)
