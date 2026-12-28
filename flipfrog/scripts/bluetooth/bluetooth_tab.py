@@ -14,6 +14,7 @@ SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 import bluetooth_state
 import bluetooth_actions
+import bluetooth_errors
 import bluetooth_usage
 
 sys.path.insert(0, os.path.join(SCRIPT_DIR, ".."))
@@ -69,6 +70,9 @@ class BluetoothTab:
 
         self.status_label = Gtk.Label(label="")
         self.status_label.set_halign(Gtk.Align.START)
+        self.status_label.set_xalign(0)
+        self.status_label.set_line_wrap(True)
+        self.status_label.set_max_width_chars(60)
         self.status_label.get_style_context().add_class("bluetooth-status-label")
         self.status_label.set_no_show_all(True)
         container.pack_start(self.status_label, False, False, 0)
@@ -252,10 +256,17 @@ class BluetoothTab:
 
     # ---- Estado / acciones (hilo aparte) ---------------------------------
 
-    def set_status(self, text):
+    def set_status(self, text, detail=None):
         self.status_label.set_text(text)
+        self.status_label.set_tooltip_text(detail)
         self.status_label.set_no_show_all(not bool(text))
         self.status_label.set_visible(bool(text))
+
+    def _show_result(self, ok, msg, name=None):
+        if ok:
+            self.set_status("")
+        else:
+            self.set_status(*bluetooth_errors.error_text(msg, name))
 
     def _set_busy(self, busy):
         self._busy = busy
@@ -283,7 +294,7 @@ class BluetoothTab:
         self._run_action(
             lambda: bluetooth_actions.set_powered(target),
             t("bluetooth", "powering_on") if target else t("bluetooth", "powering_off"),
-            lambda ok, msg: self.set_status("" if ok else t("bluetooth", "error", msg=msg)[:120]),
+            lambda ok, msg: self._show_result(ok, msg),
         )
         return False  # deja que el manejador default sincronice el switch
 
@@ -291,7 +302,7 @@ class BluetoothTab:
         self._run_action(
             bluetooth_actions.scan,
             t("bluetooth", "scanning"),
-            lambda ok, msg: self.set_status("" if ok else t("bluetooth", "error", msg=msg)[:120]),
+            lambda ok, msg: self._show_result(ok, msg),
         )
 
     # ---- Refresh -------------------------------------------------------
@@ -477,21 +488,21 @@ class BluetoothTab:
         self._run_action(
             lambda: bluetooth_actions.connect(mac),
             t("bluetooth", "connecting", name=name),
-            lambda ok, msg: self.set_status("" if ok else t("bluetooth", "error", msg=msg)[:120]),
+            lambda ok, msg: self._show_result(ok, msg, name),
         )
 
     def _on_disconnect_clicked(self, _btn, mac, name):
         self._run_action(
             lambda: bluetooth_actions.disconnect(mac),
             t("bluetooth", "disconnecting", name=name),
-            lambda ok, msg: self.set_status("" if ok else t("bluetooth", "error", msg=msg)[:120]),
+            lambda ok, msg: self._show_result(ok, msg, name),
         )
 
     def _on_pair_clicked(self, _btn, mac, name):
         self._run_action(
             lambda: bluetooth_actions.pair(mac),
             t("bluetooth", "pairing", name=name),
-            lambda ok, msg: self.set_status("" if ok else t("bluetooth", "error", msg=msg)[:120]),
+            lambda ok, msg: self._show_result(ok, msg, name),
         )
 
     def _forget(self, mac, name):
@@ -513,7 +524,7 @@ class BluetoothTab:
         self._run_action(
             forget,
             t("bluetooth", "forgetting", name=name),
-            lambda ok, msg: self.set_status("" if ok else t("bluetooth", "error", msg=msg)[:120]),
+            lambda ok, msg: self._show_result(ok, msg, name),
         )
 
     # ---- Ícono (async, cacheado por MAC) --------------------------------
