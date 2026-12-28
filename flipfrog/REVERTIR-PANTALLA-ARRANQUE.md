@@ -75,8 +75,7 @@ git checkout personal/themes-changes && git merge main
 ```
 
 Archivos que tocan: `flipfrog/scripts/theme/{boot_picker,plymouth_themes,theme_picker,theme_kinds,
-kde_store,theme_module}.py`, `flipfrog/scripts/waybar_lib.py` (lock `/tmp/boot-picker.pid`),
-`hypr/config/windowrules.lua` (blur y `no_anim` del namespace `boot-picker`),
+kde_store,theme_module,theme_side_panel}.py`,
 `flipfrog/i18n/{es-MX,en}.json` (códigos `arranque_*`), `CLAUDE.md` y este archivo.
 
 Revertir a medias: quitar solo las dos filas de `theme_module.py` (bloque `boot_row`) esconde la
