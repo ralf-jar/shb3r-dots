@@ -47,7 +47,7 @@
     color: @myforeground;
 }
 
-.font-panel-list row label {
+.font-panel-name {
     font-size: 18px;
 }
 
