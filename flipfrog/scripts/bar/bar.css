@@ -219,16 +219,12 @@ tooltip label {
     padding: 0 10px 0 13px;
 }
 
-#pulseaudio {
-    color: @myforeground;
-}
-
 #pulseaudio,
 #bluetooth,
 #red {
+    color: @myforeground;
     min-width: 20px;
     margin-right: 2px;
-    font-size: 14px; /* sync_font_size: static */
     opacity: 0;
     transition: opacity 200ms ease;
 }
@@ -239,13 +235,19 @@ tooltip label {
 
 #right-cluster.hover label,
 #right-cluster.hover #pulseaudio,
+#right-cluster.hover #bluetooth,
+#right-cluster.hover #red,
 .islas #right-cluster label,
-.islas #pulseaudio {
+.islas #pulseaudio,
+.islas #bluetooth,
+.islas #red {
     opacity: 1;
 }
 
-#right-cluster.hover label.off,
-.islas #right-cluster label.off {
+#right-cluster.hover #bluetooth.off,
+#right-cluster.hover #red.off,
+.islas #bluetooth.off,
+.islas #red.off {
     opacity: 0.4;
 }
 
