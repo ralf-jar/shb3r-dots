@@ -33,7 +33,7 @@ FROG_GIF = os.path.normpath(os.path.join(SCRIPTS_DIR, "..", "themer", "105651-Tr
 FROG_SIZE = 24
 FROG_ORANGE = b"\xff\x63\x00"
 VOLUME_ICON_SIZE = 16
-POWER_ICON = ""
+POWER_ICON_SIZE = 14
 PREV_ICON = "⏮"
 NEXT_ICON = "⏭"
 SCROLL_THRESHOLD = 1.0
@@ -348,7 +348,10 @@ def audiobook_module():
 
 
 def power_module():
-    return text_module("power", actions={1: lambda: run(_py("power/power_menu.py"))}, text=POWER_ICON)
+    image = Gtk.Image.new_from_icon_name("ff-power-symbolic", Gtk.IconSize.MENU)
+    image.set_name("power")
+    image.set_pixel_size(POWER_ICON_SIZE)
+    return clickable(image, {1: lambda: run(_py("power/power_menu.py"))}), image
 
 
 def _bandcamp_ctl(cmd):
