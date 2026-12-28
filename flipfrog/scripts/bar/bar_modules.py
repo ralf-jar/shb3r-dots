@@ -32,7 +32,7 @@ import vpn_status
 FROG_GIF = os.path.normpath(os.path.join(SCRIPTS_DIR, "..", "themer", "105651-Transparent.gif"))
 FROG_SIZE = 24
 FROG_ORANGE = b"\xff\x63\x00"
-VOLUME_ICON_SIZE = 16
+STATUS_ICON_SIZE = 16
 POWER_ICON_SIZE = 12
 PREV_ICON = "⏮"
 NEXT_ICON = "⏭"
@@ -267,8 +267,12 @@ def _set_markup(label, text):
 
 def _apply(label, box, data, prev_class):
     _set_markup(label, data.get("text", ""))
+    _apply_state(label, box, data, prev_class)
+
+
+def _apply_state(styled, box, data, prev_class):
     box.set_tooltip_text(data.get("tooltip") or None)
-    ctx = label.get_style_context()
+    ctx = styled.get_style_context()
     if prev_class[0]:
         ctx.remove_class(prev_class[0])
     prev_class[0] = data.get("class") or ""
@@ -287,6 +291,23 @@ def text_module(name, source=None, actions=None, scroll=None, text="", key=None)
     return box, label
 
 
+def icon_module(name, source, actions=None, scroll=None):
+    """Como text_module, con el SVG simbólico de bar/icons/ que diga la
+    fuente de datos: no depende de la fuente elegida ni de su tamaño."""
+    image = Gtk.Image()
+    image.set_name(name)
+    box = clickable(image, actions or {}, scroll)
+    prev_class = [""]
+
+    def update(value):
+        image.set_from_icon_name(value["icon"], Gtk.IconSize.MENU)
+        image.set_pixel_size(STATUS_ICON_SIZE)
+        _apply_state(image, box, value, prev_class)
+
+    SOURCES[source].subscribe(update, box)
+    return box, image
+
+
 def clock_module():
     return text_module("clock", "clock", {
         1: lambda: run(_py("calendar/calendar_popup.py")),
@@ -299,30 +320,19 @@ def sysmon_module():
 
 
 def pulseaudio_module():
-    image = Gtk.Image()
-    image.set_name("pulseaudio")
-    image.set_pixel_size(VOLUME_ICON_SIZE)
-    box = clickable(image, {
+    return icon_module("pulseaudio", "pulseaudio", {
         1: lambda: run(_py("audio/volume-simple.py")),
         2: lambda: run(_py("audio/sink-selector.py")),
         3: lambda: run(_py("audio/mixer.py")),
     }, scroll=lambda d: run(_py("audio/scroll-volume.py", "up" if d > 0 else "down")))
 
-    def update(value):
-        image.set_from_icon_name(value["icon"], Gtk.IconSize.MENU)
-        image.set_pixel_size(VOLUME_ICON_SIZE)
-        box.set_tooltip_text(value["tooltip"])
-
-    SOURCES["pulseaudio"].subscribe(update, box)
-    return box, image
-
 
 def bluetooth_module():
-    return text_module("bluetooth", "bluetooth", {1: lambda: run(_py("dashboard.py", "bluetooth"))})
+    return icon_module("bluetooth", "bluetooth", {1: lambda: run(_py("dashboard.py", "bluetooth"))})
 
 
 def red_module():
-    return text_module("red", "red", {1: lambda: run(_py("dashboard.py", "red"))})
+    return icon_module("red", "red", {1: lambda: run(_py("dashboard.py", "red"))})
 
 
 def _indicator(name, actions):
