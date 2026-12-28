@@ -18,6 +18,11 @@ window {
     font-size: 17px;
 }
 
+#nh-apps-title {
+    color: @myforegroundhover;
+    font-weight: 800;
+}
+
 #nh-count {
     color: @mybackground;
     background-color: alpha(@myforegroundhover, 0.55);
@@ -33,11 +38,13 @@ window {
     opacity: 0.8;
 }
 
-#nh-scroller {
+#nh-scroller,
+#nh-apps-scroller {
     margin-top: 10px;
 }
 
-#nh-scroller scrollbar {
+#nh-scroller scrollbar,
+#nh-apps-scroller scrollbar {
     opacity: 0;
 }
 

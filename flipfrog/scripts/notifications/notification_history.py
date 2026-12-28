@@ -20,13 +20,15 @@ from datetime import datetime, timedelta
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk, Gdk, GdkPixbuf, GLib, Pango
+from gi.repository import Gtk, Gdk, GdkPixbuf, Gio, GLib, Pango
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(SCRIPT_DIR))
+import common
 from waybar_lib import kill_group, kill_existing, build_layer_window, load_module_css, position_at_bar
 from i18n import t
 import dnd_state
+import history_apps
 
 CSS_FILE = os.path.join(SCRIPT_DIR, "notification_history.css")
 # Switch "No molestar" con el mismo estilo que los toggles del dashboard
@@ -76,6 +78,23 @@ def _theme_icon(names):
                 return theme.load_icon(name, ICON_SIZE, Gtk.IconLookupFlags.FORCE_SIZE)
             except GLib.Error:
                 pass
+    return None
+
+
+def _app_icon(app):
+    """Ícono de la aplicación, no el que mandó en una notificación (los
+    chats mandan la foto del contacto)."""
+    pixbuf = _theme_icon((app.lower(), app))
+    if pixbuf:
+        return pixbuf
+    for info in Gio.AppInfo.get_all():
+        if app.casefold() in (info.get_name().casefold(), info.get_display_name().casefold()) and info.get_icon():
+            found = Gtk.IconTheme.get_default().lookup_by_gicon(
+                info.get_icon(), ICON_SIZE, Gtk.IconLookupFlags.FORCE_SIZE)
+            try:
+                return found.load_icon() if found else None
+            except GLib.Error:
+                return None
     return None
 
 
@@ -172,6 +191,11 @@ class NotificationHistory:
         self.clear_btn.connect("clicked", lambda _b: self._run("history-clear"))
         header.pack_start(self.clear_btn, False, False, 0)
 
+        apps_btn = _icon_button("emblem-system-symbolic", t("notificaciones", "apps_tooltip"))
+        apps_btn.set_valign(Gtk.Align.CENTER)
+        apps_btn.connect("clicked", lambda _b: self._show_apps())
+        header.pack_end(apps_btn, False, False, 0)
+
         load_module_css(TOGGLE_CSS)
         self.dnd_switch = Gtk.Switch()
         self.dnd_switch.get_style_context().add_class("toggle-row-switch")
@@ -183,7 +207,8 @@ class NotificationHistory:
         dnd_label.set_tooltip_text(t("notificaciones", "no_molestar_tooltip"))
         dnd_label.get_style_context().add_class("nh-dnd-label")
         header.pack_end(dnd_label, False, False, 0)
-        container.pack_start(header, False, False, 0)
+        history_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        history_page.pack_start(header, False, False, 0)
 
         self.listbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.empty_label = Gtk.Label(label=t("notificaciones", "vacio"))
@@ -199,7 +224,13 @@ class NotificationHistory:
         inner.pack_start(self.empty_label, False, False, 0)
         inner.pack_start(self.listbox, False, False, 0)
         scroller.add(inner)
-        container.pack_start(scroller, True, True, 0)
+        history_page.pack_start(scroller, True, True, 0)
+
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.add_named(history_page, "history")
+        self.stack.add_named(self._build_apps_page(), "apps")
+        container.pack_start(self.stack, True, True, 0)
 
         self.window.connect("key-press-event", self._on_key)
         self.window.connect("destroy", self._on_destroy)
@@ -219,6 +250,7 @@ class NotificationHistory:
 
     def _fetch(self):
         items = fetch_history()
+        history_apps.remember({i["app"] for i in items or []})
         for item in items or []:
             path = item["icon_path"]
             item["pixbuf"] = _file_icon(path) if path and os.path.isfile(path) else None
@@ -316,6 +348,77 @@ class NotificationHistory:
             GLib.idle_add(self._poll)
         threading.Thread(target=work, daemon=True).start()
 
+    # ---- aplicaciones ------------------------------------------------------
+
+    def _build_apps_page(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        back = _icon_button("go-previous-symbolic", t("notificaciones", "apps_volver"))
+        back.set_valign(Gtk.Align.CENTER)
+        back.connect("clicked", lambda _b: self.stack.set_visible_child_name("history"))
+        header.pack_start(back, False, False, 0)
+        title = Gtk.Label(label=t("notificaciones", "apps_titulo"))
+        title.set_name("nh-apps-title")
+        title.set_tooltip_text(t("notificaciones", "apps_titulo_tooltip"))
+        header.pack_start(title, False, False, 0)
+        page.pack_start(header, False, False, 0)
+
+        self.apps_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_name("nh-apps-scroller")
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_vexpand(True)
+        scroller.add(self.apps_box)
+        page.pack_start(scroller, True, True, 0)
+        return page
+
+    def _show_apps(self):
+        state = history_apps.load()
+        ignored = set(state["ignored"])
+        for child in self.apps_box.get_children():
+            self.apps_box.remove(child)
+        apps = sorted(ignored | set(state["seen"]), key=str.casefold)
+        for app in apps:
+            self.apps_box.pack_start(self._app_row(app, app not in ignored), False, False, 0)
+        if not apps:
+            empty = Gtk.Label(label=t("notificaciones", "apps_vacio"))
+            empty.get_style_context().add_class("nh-empty")
+            self.apps_box.pack_start(empty, False, False, 0)
+        self.apps_box.show_all()
+        self.stack.set_visible_child_name("apps")
+
+    def _app_row(self, app, recorded):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        row.get_style_context().add_class("nh-row")
+
+        pixbuf = _app_icon(app)
+        if pixbuf:
+            icon = Gtk.Image.new_from_pixbuf(pixbuf)
+        else:
+            icon = Gtk.Image.new_from_icon_name("preferences-system-notifications-symbolic", Gtk.IconSize.DND)
+            icon.get_style_context().add_class("nh-icon-placeholder")
+        icon.set_size_request(ICON_SIZE, ICON_SIZE)
+        row.pack_start(icon, False, False, 0)
+
+        name = Gtk.Label(label=app, xalign=0)
+        name.set_ellipsize(Pango.EllipsizeMode.END)
+        name.set_max_width_chars(24)
+        name.get_style_context().add_class("nh-summary")
+        row.pack_start(name, True, True, 0)
+
+        switch = Gtk.Switch()
+        switch.set_active(recorded)
+        switch.set_valign(Gtk.Align.CENTER)
+        switch.get_style_context().add_class("toggle-row-switch")
+        switch.connect("state-set", self._on_app_switch, app)
+        row.pack_end(switch, False, False, 0)
+        return row
+
+    def _on_app_switch(self, _switch, recorded, app):
+        common.run_async(lambda: history_apps.set_recorded(app, recorded))
+        return False
+
     # ---- no molestar -----------------------------------------------------------
 
     def _fetch_dnd(self):
@@ -340,7 +443,11 @@ class NotificationHistory:
     # ---- ciclo de vida -----------------------------------------------------------
 
     def _on_key(self, _widget, event):
-        if event.keyval == Gdk.KEY_Escape:
+        if event.keyval != Gdk.KEY_Escape:
+            return
+        if self.stack.get_visible_child_name() == "apps":
+            self.stack.set_visible_child_name("history")
+        else:
             self.window.destroy()
 
     def _on_destroy(self, *_args):
@@ -356,6 +463,11 @@ def main():
         f.write(str(os.getpid()))
     NotificationHistory()
     Gtk.main()
+
+    # El worker es un hilo daemon: que termine lo último que se cambió.
+    done = threading.Event()
+    common.run_async(done.set)
+    done.wait(5)
 
 
 if __name__ == "__main__":
