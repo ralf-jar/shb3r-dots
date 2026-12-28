@@ -1,7 +1,5 @@
-#!/usr/bin/env python3
-"""Selector de pack de íconos con vista previa (fila "Pack de íconos" de
-"Personalización") y, con --get, "Obtener íconos" (repositorios + KDE
-Store). Base común en theme_picker.py; aquí solo lo propio de los íconos:
+"""Selector de pack de íconos con vista previa: instalados, repositorios
+y KDE Store, en el panel lateral de "Personalización". Base común en theme_picker.py; aquí solo lo propio de los íconos:
 vista previa con icon_lookup.py y aplicar con menu/icon_packs.py. Los
 temas sin instalar pesan varios MB: su vista previa se pide con un botón,
 la tienda muestra antes la captura que sube el autor."""
@@ -24,8 +22,6 @@ PREVIEW_SIZE = 32
 
 class IconPicker(theme_picker.ThemePicker):
     KIND = theme_kinds.ICONS
-    NAMESPACE = "icon-picker"
-    LOCK = "/tmp/icon-picker.pid"
     AUTO_REMOTE_PREVIEW = False
     TEXTS = {
         "titulo": "iconos_titulo",
@@ -61,7 +57,3 @@ class IconPicker(theme_picker.ThemePicker):
 
     def remote_bases(self, theme_dir):
         return [os.path.dirname(theme_dir), *icon_lookup.ICON_DIRS]
-
-
-if __name__ == "__main__":
-    theme_picker.run(IconPicker, "ff-icon-pick")

@@ -72,7 +72,7 @@
     color: @myforeground;
 }
 
-/* Rejilla de 2 columnas de la pestaña (_grid): cada celda es una fila
+/* Renglones de las 2 columnas de la pestaña (_columns): cada celda es una fila
    ícono + etiqueta + control, igual que los toggles de "Sistema". */
 .settings-grid {
     margin-bottom: 6px;
@@ -125,4 +125,38 @@
 /* Mismo alto en todas las filas, tenga switch, campo o droplist. */
 .settings-grid .toggle-list-row {
     min-height: 44px;
+}
+
+/* Panel lateral (theme_side_panel.py) */
+.side-panel {
+    margin-left: 18px;
+}
+
+.side-panel-title {
+    color: @myforegroundhover;
+    font-weight: 600;
+}
+
+.side-panel > box {
+    margin-bottom: 12px;
+}
+
+.side-panel-back {
+    background-color: transparent;
+    background-image: none;
+    color: @myforeground;
+    border: none;
+    box-shadow: none;
+    padding: 4px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.side-panel-back:hover {
+    color: @myforegroundhover;
+}
+
+.side-panel-back:focus {
+    outline: none;
+    box-shadow: none;
 }

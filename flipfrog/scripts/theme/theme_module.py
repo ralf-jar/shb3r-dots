@@ -24,6 +24,7 @@ import common
 import icon_packs
 import look_settings
 import plymouth_themes
+from theme_side_panel import SidePanel
 from theme_preset import PREFIX as PRESET_PREFIX, current_font_family
 from waybar_lib import load_module_css, svg_icon_image, suppress_close, build_switch_row
 import i18n
@@ -47,11 +48,8 @@ FAVORITES_FILE = os.path.join(THEMER_DIR, "favorites.json")
 ROTATION_CONFIG = os.path.join(THEMER_DIR, "rotation.json")
 ROTATOR_SCRIPT = os.path.join(SCRIPT_DIR, "theme-rotator.py")
 THEME_GALLERY_SCRIPT = os.path.join(SCRIPT_DIR, "theme_gallery.py")
-CURSOR_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "cursor_picker.py")
-ICON_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "icon_picker.py")
 BOOT_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "boot_picker.py")
 
-FONT_PICKER_SCRIPT = os.path.join(SCRIPT_DIR, "..", "fonts", "font_picker.py")
 GOOGLE_FONTS_SCRIPT = os.path.join(SCRIPT_DIR, "..", "fonts", "google-fonts.py")
 RADIUS_SYNC_SCRIPT = os.path.join(THEMER_DIR, "sync_radius.py")
 CORNER_RADIUS_FILE = os.path.join(THEMER_DIR, "corner-radius.json")
@@ -418,34 +416,35 @@ def _open_picker(script, *args):
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def _picker_button(current, tooltip, script):
+def _picker_button(current, tooltip, on_click):
     """Nombre del tema actual; abre su selector con vista previa."""
-    button = _action_button(current, lambda _b: _open_picker(script), tooltip)
+    button = _action_button(current, on_click, tooltip)
     label = button.get_child()
     label.set_ellipsize(Pango.EllipsizeMode.END)
-    label.set_width_chars(min(len(current), COMBO_WIDTH_CHARS))
     label.set_max_width_chars(COMBO_WIDTH_CHARS)
+    _set_picker_name(button, current)
     return button
 
 
-def _build_icon_pack_button():
-    """Pack de íconos -- ver menu/icon_packs.py e icon_picker.py. La barra
-    rearma tray/íconos de ventanas sola al cambiar el tema de íconos
-    (bar.py)."""
-    # Repara symlinks de ~/.local/share/icons que apuntan a una ruta vieja
-    # (quedaron así al mover themer/ a flipfrog/) -- barato, un readlink
-    # por pack.
+def _set_picker_name(button, name):
+    label = button.get_child()
+    label.set_text(name)
+    label.set_width_chars(min(len(name), COMBO_WIDTH_CHARS))
+
+
+def _repair_icon_packs():
+    """Symlinks de ~/.local/share/icons que apuntan a una ruta vieja
+    (quedaron así al mover themer/ a flipfrog/) -- barato, un readlink
+    por pack."""
     for pack in icon_packs.discover_packs():
         try:
             icon_packs.ensure_installed(pack)
         except OSError:
             pass
-    return _picker_button(icon_packs.current_theme(), t("temas", "iconos_elegir_tooltip"), ICON_PICKER_SCRIPT)
 
 
-def _build_cursor_controls(look):
+def _build_cursor_controls(look, picker_btn):
     box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-    picker_btn = _picker_button(look["cursor_theme"], t("temas", "cursor_elegir_tooltip"), CURSOR_PICKER_SCRIPT)
 
     def on_size(v):
         theme = look_settings.load()["cursor_theme"]
@@ -461,27 +460,37 @@ def _section_title(text):
     row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
     row.set_name("theme-title-row")
     row.get_style_context().add_class("look-section")
-    title = Gtk.Label(label=text)
-    title.set_name("theme-title")
+    if text:
+        title = Gtk.Label(label=text)
+        title.set_name("theme-title")
+        row.pack_start(title, False, False, 0)
     divider = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
     divider.set_name("theme-title-divider")
     divider.set_valign(Gtk.Align.CENTER)
-    row.pack_start(title, False, False, 0)
     row.pack_start(divider, True, True, 0)
     return row
 
 
-def _grid(cells):
-    """2 columnas iguales; `cells` se llena por renglones (None deja la
-    celda vacía)."""
-    grid = Gtk.Grid()
-    grid.set_column_homogeneous(True)
-    grid.get_style_context().add_class("settings-grid")
-    for i, cell in enumerate(cells):
-        if cell is not None:
-            cell.set_hexpand(True)
-            grid.attach(cell, i % 2, i // 2, 1, 1)
-    return grid
+def _columns(sections):
+    """[(título, celdas por renglones)] → dos columnas sueltas con los
+    renglones a la misma altura; la derecha la puede cubrir SidePanel."""
+    columns = [Gtk.Box(orientation=Gtk.Orientation.VERTICAL) for _ in range(2)]
+    for title, cells in sections:
+        header = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.VERTICAL)
+        for column, text in zip(columns, (title, None)):
+            row = _section_title(text)
+            header.add_widget(row)
+            column.pack_start(row, False, False, 0)
+        rows = [Gtk.Box(orientation=Gtk.Orientation.VERTICAL) for _ in columns]
+        for column, box in zip(columns, rows):
+            box.get_style_context().add_class("settings-grid")
+            column.pack_start(box, False, False, 0)
+        for i in range(0, len(cells), 2):
+            line = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.VERTICAL)
+            for box, cell in zip(rows, cells[i:i + 2]):
+                line.add_widget(cell)
+                box.pack_start(cell, False, False, 0)
+    return columns
 
 
 def build_theme_selector(container):
@@ -501,9 +510,19 @@ def build_theme_selector(container):
         _number_field(current_radius(), t("temas", "px"), MIN_RADIUS, MAX_RADIUS, apply_radius,
                       t("temas", "tooltip_radio_px", min=MIN_RADIUS, max=MAX_RADIUS)))
 
-    font_row = _setting_row(
-        _row_icon(FONT_ICON), t("temas", "fuente"),
-        _picker_button(current_font_family(), t("temas", "fuente_elegir_tooltip"), FONT_PICKER_SCRIPT))
+    def open_panel(kind, tab="installed"):
+        side.toggle(kind, tab, lambda name: _set_picker_name(picker_buttons[kind], name))
+
+    _repair_icon_packs()
+    picker_buttons = {
+        kind: _picker_button(current, t("temas", tooltip), lambda _b, k=kind: open_panel(k))
+        for kind, current, tooltip in (
+            ("font", current_font_family(), "fuente_elegir_tooltip"),
+            ("cursor", look["cursor_theme"], "cursor_elegir_tooltip"),
+            ("icons", icon_packs.current_theme(), "iconos_elegir_tooltip"))
+    }
+
+    font_row = _setting_row(_row_icon(FONT_ICON), t("temas", "fuente"), picker_buttons["font"])
 
     get_fonts_row = _setting_row(
         _row_icon(DOWNLOAD_ICON), t("temas", "obtener_fuentes"),
@@ -524,17 +543,17 @@ def build_theme_selector(container):
                                 t("temas", "idioma_fila"), language_combo)
 
     icon_pack_row = _setting_row(_row_icon(icon_name="applications-graphics-symbolic"),
-                                 t("aplicaciones", "pack_iconos"), _build_icon_pack_button())
+                                 t("aplicaciones", "pack_iconos"), picker_buttons["icons"])
     get_icons_row = _setting_row(
         _row_icon(DOWNLOAD_ICON), t("temas", "obtener_iconos"),
-        _action_button(t("temas", "abrir"), lambda _b: _open_picker(ICON_PICKER_SCRIPT, "--get"),
+        _action_button(t("temas", "abrir"), lambda _b: open_panel("icons", "repos"),
                        t("temas", "obtener_iconos_tooltip")))
     cursor_row = _setting_row(_row_icon(icon_name="input-mouse-symbolic"), t("temas", "cursor"),
-                              _build_cursor_controls(look))
+                              _build_cursor_controls(look, picker_buttons["cursor"]))
 
     get_cursors_row = _setting_row(
         _row_icon(DOWNLOAD_ICON), t("temas", "obtener_cursores"),
-        _action_button(t("temas", "abrir"), lambda _b: _open_picker(CURSOR_PICKER_SCRIPT, "--get"),
+        _action_button(t("temas", "abrir"), lambda _b: open_panel("cursor", "repos"),
                        t("temas", "obtener_cursores_tooltip")))
 
     boot_row = get_boot_row = None
@@ -542,7 +561,7 @@ def build_theme_selector(container):
         boot_row = _setting_row(
             _row_icon(icon_name="system-reboot-symbolic"), t("temas", "arranque_fila"),
             _picker_button(plymouth_themes.current() or "Plymouth", t("temas", "arranque_elegir_tooltip"),
-                           BOOT_PICKER_SCRIPT))
+                           lambda _b: _open_picker(BOOT_PICKER_SCRIPT)))
         get_boot_row = _setting_row(
             _row_icon(DOWNLOAD_ICON), t("temas", "obtener_arranque"),
             _action_button(t("temas", "abrir"), lambda _b: _open_picker(BOOT_PICKER_SCRIPT, "--get"),
@@ -578,20 +597,27 @@ def build_theme_selector(container):
         _number_field(look["border_size"], t("temas", "px"), 0, 10,
                       lambda v: _apply_look(border_size=v), t("temas", "borde_tooltip")))
 
-    box.pack_start(_section_title(t("temas", "titulo_interfaz")), False, False, 0)
-    box.pack_start(_grid([
-        font_row, get_fonts_row,
-        cursor_row, get_cursors_row,
-        icon_pack_row, get_icons_row,
-        *((boot_row, get_boot_row) if boot_row else ()),
-        language_row, gallery_row,
-    ]), False, False, 0)
-    box.pack_start(_section_title(t("temas", "titulo_ventanas")), False, False, 0)
-    box.pack_start(_grid([
-        anim_cell, blur_cell,
-        opacity_row, blur_size_row,
-        gap_in_row, gap_out_row,
-        border_row, radius_row,
-    ]), False, False, 0)
+    left, right = _columns([
+        (t("temas", "titulo_interfaz"), [
+            font_row, get_fonts_row,
+            cursor_row, get_cursors_row,
+            icon_pack_row, get_icons_row,
+            *((boot_row, get_boot_row) if boot_row else ()),
+            language_row, gallery_row,
+        ]),
+        (t("temas", "titulo_ventanas"), [
+            anim_cell, blur_cell,
+            opacity_row, blur_size_row,
+            gap_in_row, gap_out_row,
+            border_row, radius_row,
+        ]),
+    ])
+    side = SidePanel(right)
+    columns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+    columns.set_homogeneous(True)
+    columns.pack_start(left, True, True, 0)
+    columns.pack_start(side, True, True, 0)
+    box.pack_start(columns, True, True, 0)
+    container.side_panel = side
 
     container.pack_start(box, True, True, 0)

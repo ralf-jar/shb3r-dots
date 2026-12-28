@@ -1,9 +1,10 @@
 """Base de los selectores con vista previa de "Personalización": cursor
 (cursor_picker.py), íconos (icon_picker.py) y pantalla de arranque
-(boot_picker.py, Plymouth). Dos modos, como "Fuente" /
-"Obtener fuentes": los temas instalados (clic aplica, la ventana sigue
-abierta) o "Obtener" con pestañas Repositorios (repo_themes.py, pkexec
-pacman) y KDE Store (kde_store.py, a ~/.local/share/icons).
+(boot_picker.py, Plymouth). Páginas: los temas instalados (clic aplica),
+Repositorios (repo_themes.py, pkexec pacman) y KDE Store (kde_store.py, a
+~/.local/share/icons). Cursor e íconos van en el panel lateral de
+"Personalización" (theme_side_panel.py) con todas como pestañas; la
+pantalla de arranque es un popup propio (run).
 
 Cada subclase da el `kind` (theme_kinds.py), cómo listar/aplicar los
 instalados y cómo cargar la vista previa de un tema (en un hilo) y
@@ -27,9 +28,10 @@ import common
 import kde_store
 import repo_themes
 from i18n import t
-from waybar_lib import kill_group, kill_existing, build_layer_window, position_fixed_top
+from waybar_lib import kill_group, kill_existing, build_layer_window, load_module_css, position_fixed_top
 
 CSS_FILE = os.path.join(SCRIPT_DIR, "theme_picker.css")
+CARDS_CSS = os.path.join(SCRIPT_DIR, "picker_cards.css")
 MAX_LIST_HEIGHT = 520
 STORE_WORKERS = 3
 SHOT_W, SHOT_H, SHOT_RADIUS = 150, 84, 6
@@ -63,8 +65,15 @@ def _small_button(text, tooltip, on_click):
     return button
 
 
-def _scroller(child):
+def _scroller(child, fill):
+    """fill: ocupa el alto que le den (panel); si no, crece con su
+    contenido hasta MAX_LIST_HEIGHT (popup)."""
     scroller = Gtk.ScrolledWindow()
+    if fill:
+        scroller.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_vexpand(True)
+        scroller.add(child)
+        return scroller
     scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
     scroller.set_max_content_height(MAX_LIST_HEIGHT)
     scroller.set_propagate_natural_height(True)
@@ -100,6 +109,7 @@ def shot_surface(path, scale, width=SHOT_W, height=SHOT_H):
 
 class ThemePicker:
     KIND = None
+    # Solo si es un popup propio (run).
     NAMESPACE = None
     LOCK = None
     # Códigos de i18n (módulo "temas") propios de cada selector.
@@ -115,25 +125,25 @@ class ThemePicker:
     # oculta mientras tanto (_run_hidden).
     NEEDS_AUTH = False
 
-    def __init__(self, get_more):
-        self.get_more = get_more
-        self.window, container = build_layer_window(self.NAMESPACE, CSS_FILE)
-        container.set_name("container")
-        position_fixed_top(container, margin=60)
-        self.scale = self.window.get_scale_factor()
+    def __init__(self, window, container, tabs, fill=False, on_applied=None):
+        """Llenar `container` no muestra nada: al terminar, show_all() y
+        show_tab()."""
+        load_module_css(CARDS_CSS)
+        container.get_style_context().add_class("theme-picker")
+        self.window = window
+        self.tabs = tabs
+        self.on_applied = on_applied
+        self.scale = window.get_scale_factor()
 
         self.active = self.current()
         self.cards = {}
+        self.installed_shown = None
         self.hovered = None
         self.busy = False
         self.generation = {"installed": 0, "repos": 0, "store": 0}
         self.store_query = ""
         self.store_page = 0
         self.pool = ThreadPoolExecutor(max_workers=STORE_WORKERS)
-
-        header = Gtk.Label(label=self.text("obtener" if get_more else "titulo"))
-        header.set_name("header")
-        container.pack_start(header, False, False, 0)
 
         self.stack = Gtk.Stack()
         self.stack.set_vhomogeneous(False)
@@ -145,36 +155,29 @@ class ThemePicker:
         self.search.set_placeholder_text(self.text("buscar"))
         self.search.connect("search-changed", lambda e: self._store_search(e.get_text().strip()))
 
+        store_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        store_page.pack_start(self.search, False, False, 0)
+        store_page.pack_start(_scroller(self.store_box, fill), fill, fill, 0)
+        pages = {"installed": _scroller(self.installed_box, fill),
+                 "repos": _scroller(self.repos_box, fill), "store": store_page}
+        for name in tabs:
+            self.stack.add_named(pages[name], name)
+
         self.tab_buttons = {}
-        if get_more:
-            store_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            store_page.pack_start(self.search, False, False, 0)
-            store_page.pack_start(_scroller(self.store_box), False, False, 0)
-            pages = {"repos": _scroller(self.repos_box), "store": store_page}
-            for name in self.TABS:
-                self.stack.add_named(pages[name], name)
-
-            tabs = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-            tabs.set_name("picker-tabs")
-            tabs.set_halign(Gtk.Align.CENTER)
-            codes = {"repos": "cursor_tab_repos", "store": "cursor_tab_tienda"}
-            for name in self.TABS:
-                button = Gtk.Button(label=t("temas", codes[name]))
-                button.get_style_context().add_class("picker-tab")
-                button.connect("clicked", lambda _b, n=name: self._show_tab(n))
-                tabs.pack_start(button, False, False, 0)
-                self.tab_buttons[name] = button
-            if len(self.TABS) > 1:
-                container.pack_start(tabs, False, False, 0)
-        else:
-            self.stack.add_named(_scroller(self.installed_box), "installed")
-        container.pack_start(self.stack, False, False, 0)
-
-        self.window.connect("key-press-event", self._on_key)
-        self.window.connect("destroy", self._on_destroy)
-        self._build_installed()
-        self.window.show_all()
-        self._show_tab(self.TABS[0] if get_more else "installed")
+        tab_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        tab_row.set_name("picker-tabs")
+        tab_row.set_halign(Gtk.Align.CENTER)
+        codes = {"installed": "cursor_tab_instalados", "repos": "cursor_tab_repos", "store": "cursor_tab_tienda"}
+        for name in tabs:
+            button = Gtk.Button(label=t("temas", codes[name]))
+            button.get_style_context().add_class("picker-tab")
+            button.connect("clicked", lambda _b, n=name: self.show_tab(n))
+            tab_row.pack_start(button, False, False, 0)
+            self.tab_buttons[name] = button
+        if len(tabs) > 1:
+            container.pack_start(tab_row, False, False, 0)
+        container.pack_start(self.stack, fill, fill, 0)
+        container.connect("destroy", lambda _c: self.close())
 
     # ---- lo que da cada subclase ----------------------------------------------
 
@@ -229,12 +232,23 @@ class ThemePicker:
 
     # ---- pestañas -------------------------------------------------------------
 
-    def _show_tab(self, name):
+    def close(self):
+        """Los hilos que sigan corriendo ya no encuentran tarjetas ni su
+        generación."""
+        for name in self.generation:
+            self._next_generation(name)
+        self._hover(None)
+        self.cards.clear()
+        self.pool.shutdown(wait=False, cancel_futures=True)
+
+    def show_tab(self, name):
         self.stack.set_visible_child_name(name)
         for tab, button in self.tab_buttons.items():
             context = button.get_style_context()
             (context.add_class if tab == name else context.remove_class)("active")
-        if name == "repos" and not self.repos_box.get_children():
+        if name == "installed" and (self.installed_shown is None or self.installed_shown != self.list_installed()):
+            self._build_installed()
+        elif name == "repos" and not self.repos_box.get_children():
             self._build_repos()
         elif name == "store" and not self.store_box.get_children():
             self._store_search(self.search.get_text().strip())
@@ -357,13 +371,14 @@ class ThemePicker:
     # ---- instalados -----------------------------------------------------------
 
     def _build_installed(self):
-        if self.get_more:
+        if "installed" not in self.tabs:
             return
         generation = self._next_generation("installed")
         self._drop_cards("i:")
         _clear(self.installed_box)
 
         themes = self.list_installed()
+        self.installed_shown = list(themes)
         if self.active and self.active not in themes:
             themes.insert(0, self.active)
         for theme in themes:
@@ -410,6 +425,8 @@ class ThemePicker:
                 action.set_sensitive(sensitive)
         self.active = theme
         common.run_async(lambda: self.apply(theme))
+        if self.on_applied:
+            self.on_applied(theme)
 
     def _uninstall(self, theme):
         if theme == self.active or self.busy:
@@ -419,6 +436,10 @@ class ThemePicker:
             return
         self.store_uninstall(theme)
         self._build_installed()
+        # Para que lo recién quitado se pueda volver a instalar.
+        for key, entry in self.cards.items():
+            if key.startswith("s:"):
+                self._refresh_store_button(entry)
 
     # ---- repositorios ---------------------------------------------------------
 
@@ -754,16 +775,6 @@ class ThemePicker:
         common.run_async(lambda: subprocess.run(
             ["notify-send", "-i", "dialog-error", self.text("titulo"), message], timeout=5))
 
-    def _on_key(self, _w, event):
-        if event.keyval == Gdk.KEY_Escape:
-            self.window.destroy()
-
-    def _on_destroy(self, *_):
-        self.pool.shutdown(wait=False, cancel_futures=True)
-        if os.path.exists(self.LOCK):
-            os.remove(self.LOCK)
-        Gtk.main_quit()
-
 
 def run(picker_class, process_name):
     common.set_process_name(process_name)
@@ -771,5 +782,26 @@ def run(picker_class, process_name):
     kill_group(picker_class.LOCK)
     with open(picker_class.LOCK, "w") as f:
         f.write(str(os.getpid()))
-    picker_class(get_more="--get" in sys.argv)
+    get_more = "--get" in sys.argv
+
+    window, container = build_layer_window(picker_class.NAMESPACE, CSS_FILE)
+    container.set_name("container")
+    position_fixed_top(container, margin=60)
+    header = Gtk.Label()
+    header.set_name("header")
+    container.pack_start(header, False, False, 0)
+    tabs = picker_class.TABS if get_more else ("installed",)
+    picker = picker_class(window, container, tabs)
+    header.set_text(picker.text("obtener" if get_more else "titulo"))
+
+    def on_destroy(_window):
+        if os.path.exists(picker_class.LOCK):
+            os.remove(picker_class.LOCK)
+        Gtk.main_quit()
+
+    window.connect("key-press-event",
+                   lambda _w, e: window.destroy() if e.keyval == Gdk.KEY_Escape else None)
+    window.connect("destroy", on_destroy)
+    window.show_all()
+    picker.show_tab(tabs[0])
     Gtk.main()

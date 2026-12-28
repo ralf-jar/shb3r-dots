@@ -91,6 +91,15 @@ def run_async(fn):
     _WORK_QUEUE.put(fn)
 
 
+def wait_async(timeout=10):
+    """Espera lo encolado en run_async: el worker es un hilo daemon y
+    muere con el proceso, aunque vaya a media escritura."""
+    if _WORKER_STARTED:
+        done = threading.Event()
+        run_async(done.set)
+        done.wait(timeout)
+
+
 def workspace_selector(ws):
     """Selector de workspace para `hl.dsp.focus`/`hl.dsp.window.move`.
 

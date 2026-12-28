@@ -1,6 +1,5 @@
-#!/usr/bin/env python3
-"""Selector de cursor con vista previa (fila "Cursor" de "Personalización")
-y, con --get, "Obtener cursores" (repositorios + KDE Store). Base común en
+"""Selector de cursor con vista previa: instalados, repositorios y KDE
+Store, en el panel lateral de "Personalización". Base común en
 theme_picker.py; aquí solo lo propio de los cursores: vista previa con
 los archivos Xcursor (xcursor.py) y, al pasar el mouse por una tarjeta,
 su flecha como cursor de la ventana."""
@@ -31,19 +30,16 @@ def _surface(image, scale):
 
 class CursorPicker(theme_picker.ThemePicker):
     KIND = theme_kinds.CURSORS
-    NAMESPACE = "cursor-picker"
-    LOCK = "/tmp/cursor-picker.pid"
     TEXTS = {"obtener": "obtener_cursores"}
 
     def current(self):
-        self.size = look_settings.load()["cursor_size"]
         return look_settings.load()["cursor_theme"]
 
     def list_installed(self):
         return look_settings.list_cursor_themes()
 
     def apply(self, theme):
-        look_settings.apply_cursor(theme, self.size)
+        look_settings.apply_cursor(theme, look_settings.load()["cursor_size"])
 
     def load_preview(self, theme, bases=None):
         images = xcursor.preview_images(theme, PREVIEW_SIZE * self.scale, bases)
@@ -66,7 +62,3 @@ class CursorPicker(theme_picker.ThemePicker):
 
     def remote_bases(self, theme_dir):
         return [os.path.dirname(theme_dir), *look_settings.CURSOR_DIRS]
-
-
-if __name__ == "__main__":
-    theme_picker.run(CursorPicker, "ff-cursor-pick")

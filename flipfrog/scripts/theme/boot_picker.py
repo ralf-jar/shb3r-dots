@@ -116,10 +116,10 @@ class BootPicker(theme_picker.ThemePicker):
         "quitar_tooltip": "arranque_quitar_tooltip",
     }
 
-    def __init__(self, get_more):
+    def __init__(self, *args, **kwargs):
         self.animations = []
         self.store_ids = set()
-        super().__init__(get_more)
+        super().__init__(*args, **kwargs)
         GLib.timeout_add(FRAME_MS, self._tick)
 
     def current(self):

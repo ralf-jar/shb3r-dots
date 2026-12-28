@@ -73,3 +73,8 @@
 .font-panel-reset:hover {
     background-color: alpha(@myforegroundhover, 0.2);
 }
+
+/* Segundo clic de "Aplicar a todos los temas" */
+.font-panel-reset.confirm-armed {
+    color: @myforegroundhover;
+}
