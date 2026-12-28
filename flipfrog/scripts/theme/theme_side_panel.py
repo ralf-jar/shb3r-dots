@@ -1,5 +1,6 @@
 """Panel lateral de "Personalización": ocupa la columna derecha con el
-selector de fuente, cursor o íconos mientras se usa. Los selectores se
+selector de fuente, cursor, íconos o pantalla de arranque, o con Google
+Fonts, mientras se usa. Los selectores se
 importan al abrirse, para no alargar el arranque del dashboard."""
 import os
 import sys
@@ -42,7 +43,7 @@ class SidePanel(Gtk.Stack):
         self.add_named(settings, "settings")
         self.add_named(self._page, "panel")
 
-    def toggle(self, kind, tab, on_change):
+    def toggle(self, kind, tab=None, on_change=None):
         """Abre el selector `kind`; el mismo ya abierto en esa pestaña se
         cierra. `on_change(nombre)` al elegir uno."""
         if self.kind == kind and (self._show_tab is None or self._tab() == tab):
@@ -61,13 +62,19 @@ class SidePanel(Gtk.Stack):
             picker = FontPicker(self._body, on_change)
             self._title.set_text(t("fuentes", "selector_titulo"))
             self._key_handler = picker.panel.handle_key
+        elif kind == "google":
+            from google_fonts_panel import GoogleFonts
+            picker = GoogleFonts(self._body)
+            self._title.set_text(t("fuentes", "header_titulo"))
         else:
             if kind == "cursor":
                 from cursor_picker import CursorPicker as Picker
+            elif kind == "boot":
+                from boot_picker import BootPicker as Picker
             else:
                 from icon_picker import IconPicker as Picker
             picker = Picker(self.get_toplevel(), self._body, ("installed", *Picker.TABS),
-                            fill=True, on_applied=on_change)
+                            on_applied=on_change)
             self._title.set_text(picker.text("titulo"))
             self._show_tab = picker.show_tab
             self._tab = picker.stack.get_visible_child_name
@@ -76,6 +83,8 @@ class SidePanel(Gtk.Stack):
         self.set_visible_child_name("panel")
         if kind == "font":
             picker.show()
+        elif kind == "google":
+            picker.search_entry.grab_focus()
         else:
             picker.show_tab(tab)
 

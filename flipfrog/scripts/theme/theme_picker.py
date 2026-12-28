@@ -2,9 +2,8 @@
 (cursor_picker.py), íconos (icon_picker.py) y pantalla de arranque
 (boot_picker.py, Plymouth). Páginas: los temas instalados (clic aplica),
 Repositorios (repo_themes.py, pkexec pacman) y KDE Store (kde_store.py, a
-~/.local/share/icons). Cursor e íconos van en el panel lateral de
-"Personalización" (theme_side_panel.py) con todas como pestañas; la
-pantalla de arranque es un popup propio (run).
+~/.local/share/icons), como pestañas del panel lateral de
+"Personalización" (theme_side_panel.py).
 
 Cada subclase da el `kind` (theme_kinds.py), cómo listar/aplicar los
 instalados y cómo cargar la vista previa de un tema (en un hilo) y
@@ -28,11 +27,9 @@ import common
 import kde_store
 import repo_themes
 from i18n import t
-from waybar_lib import kill_group, kill_existing, build_layer_window, load_module_css, position_fixed_top
+from waybar_lib import load_module_css
 
-CSS_FILE = os.path.join(SCRIPT_DIR, "theme_picker.css")
 CARDS_CSS = os.path.join(SCRIPT_DIR, "picker_cards.css")
-MAX_LIST_HEIGHT = 520
 STORE_WORKERS = 3
 SHOT_W, SHOT_H, SHOT_RADIUS = 150, 84, 6
 CLICK_SLOP = 8
@@ -65,18 +62,10 @@ def _small_button(text, tooltip, on_click):
     return button
 
 
-def _scroller(child, fill):
-    """fill: ocupa el alto que le den (panel); si no, crece con su
-    contenido hasta MAX_LIST_HEIGHT (popup)."""
+def _scroller(child):
     scroller = Gtk.ScrolledWindow()
-    if fill:
-        scroller.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_vexpand(True)
-        scroller.add(child)
-        return scroller
-    scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-    scroller.set_max_content_height(MAX_LIST_HEIGHT)
-    scroller.set_propagate_natural_height(True)
+    scroller.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.AUTOMATIC)
+    scroller.set_vexpand(True)
     scroller.add(child)
     return scroller
 
@@ -109,9 +98,6 @@ def shot_surface(path, scale, width=SHOT_W, height=SHOT_H):
 
 class ThemePicker:
     KIND = None
-    # Solo si es un popup propio (run).
-    NAMESPACE = None
-    LOCK = None
     # Códigos de i18n (módulo "temas") propios de cada selector.
     TEXTS = {}
     # Vista previa de lo que no está instalado: automática (cursores, pocos
@@ -125,12 +111,18 @@ class ThemePicker:
     # oculta mientras tanto (_run_hidden).
     NEEDS_AUTH = False
 
-    def __init__(self, window, container, tabs, fill=False, on_applied=None):
+    # Compartidos entre aperturas: cerrar el panel no detiene lo que ya
+    # corre, y al terminar se actualiza el selector que esté abierto.
+    busy = False
+    opened = None
+
+    def __init__(self, window, container, tabs, on_applied=None):
         """Llenar `container` no muestra nada: al terminar, show_all() y
         show_tab()."""
         load_module_css(CARDS_CSS)
         container.get_style_context().add_class("theme-picker")
         self.window = window
+        ThemePicker.opened = self
         self.tabs = tabs
         self.on_applied = on_applied
         self.scale = window.get_scale_factor()
@@ -139,7 +131,6 @@ class ThemePicker:
         self.cards = {}
         self.installed_shown = None
         self.hovered = None
-        self.busy = False
         self.generation = {"installed": 0, "repos": 0, "store": 0}
         self.store_query = ""
         self.store_page = 0
@@ -157,9 +148,9 @@ class ThemePicker:
 
         store_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         store_page.pack_start(self.search, False, False, 0)
-        store_page.pack_start(_scroller(self.store_box, fill), fill, fill, 0)
-        pages = {"installed": _scroller(self.installed_box, fill),
-                 "repos": _scroller(self.repos_box, fill), "store": store_page}
+        store_page.pack_start(_scroller(self.store_box), True, True, 0)
+        pages = {"installed": _scroller(self.installed_box),
+                 "repos": _scroller(self.repos_box), "store": store_page}
         for name in tabs:
             self.stack.add_named(pages[name], name)
 
@@ -176,7 +167,7 @@ class ThemePicker:
             self.tab_buttons[name] = button
         if len(tabs) > 1:
             container.pack_start(tab_row, False, False, 0)
-        container.pack_start(self.stack, fill, fill, 0)
+        container.pack_start(self.stack, True, True, 0)
         container.connect("destroy", lambda _c: self.close())
 
     # ---- lo que da cada subclase ----------------------------------------------
@@ -235,11 +226,17 @@ class ThemePicker:
     def close(self):
         """Los hilos que sigan corriendo ya no encuentran tarjetas ni su
         generación."""
+        if ThemePicker.opened is self:
+            ThemePicker.opened = None
         for name in self.generation:
             self._next_generation(name)
         self._hover(None)
         self.cards.clear()
         self.pool.shutdown(wait=False, cancel_futures=True)
+
+    @property
+    def closed(self):
+        return ThemePicker.opened is not self
 
     def show_tab(self, name):
         self.stack.set_visible_child_name(name)
@@ -373,6 +370,8 @@ class ThemePicker:
     def _build_installed(self):
         if "installed" not in self.tabs:
             return
+        if self.closed:
+            return
         generation = self._next_generation("installed")
         self._drop_cards("i:")
         _clear(self.installed_box)
@@ -412,8 +411,13 @@ class ThemePicker:
             def done(error):
                 if error is not None:
                     self._notify_error(error)
-                self.active = self.current()
-                self._build_installed()
+                active = self.current()
+                if self.on_applied:
+                    self.on_applied(active)
+                picker = ThemePicker.opened
+                if picker is not None and picker.KIND is self.KIND:
+                    picker.active = active
+                    picker._build_installed()
             self._run_hidden(lambda: self.apply(theme), done)
             return
         previous, current = self.cards["i:" + self.active], self.cards["i:" + theme]
@@ -432,9 +436,12 @@ class ThemePicker:
         if theme == self.active or self.busy:
             return
         if self.NEEDS_AUTH:
-            self._run_hidden(lambda: self.store_uninstall(theme), lambda _r: self._build_installed())
+            self._run_hidden(lambda: self.store_uninstall(theme), lambda _r: self._uninstalled())
             return
         self.store_uninstall(theme)
+        self._uninstalled()
+
+    def _uninstalled(self):
         self._build_installed()
         # Para que lo recién quitado se pueda volver a instalar.
         for key, entry in self.cards.items():
@@ -444,6 +451,8 @@ class ThemePicker:
     # ---- repositorios ---------------------------------------------------------
 
     def _build_repos(self):
+        if self.closed:
+            return
         generation = self._next_generation("repos")
         self._drop_cards("r:")
         _clear(self.repos_box)
@@ -552,16 +561,17 @@ class ThemePicker:
         `done(resultado)` en el hilo de GTK."""
         if self.busy:
             return
-        self.busy = True
+        ThemePicker.busy = True
         self.window.hide()
 
         def finish(result):
-            self.busy = False
+            ThemePicker.busy = False
             self.window.show()
             done(result)
             return False
 
-        threading.Thread(target=lambda: GLib.idle_add(finish, work()), daemon=True).start()
+        # Sin daemon: cerrar el dashboard espera a que termine y avise.
+        threading.Thread(target=lambda: GLib.idle_add(finish, work())).start()
 
     def _install_package(self, pkg):
         self._run_hidden(lambda: repo_themes.install(pkg), lambda ok: self._package_done(pkg, ok))
@@ -774,34 +784,3 @@ class ThemePicker:
     def _notify_error(self, message):
         common.run_async(lambda: subprocess.run(
             ["notify-send", "-i", "dialog-error", self.text("titulo"), message], timeout=5))
-
-
-def run(picker_class, process_name):
-    common.set_process_name(process_name)
-    kill_existing(picker_class.LOCK)
-    kill_group(picker_class.LOCK)
-    with open(picker_class.LOCK, "w") as f:
-        f.write(str(os.getpid()))
-    get_more = "--get" in sys.argv
-
-    window, container = build_layer_window(picker_class.NAMESPACE, CSS_FILE)
-    container.set_name("container")
-    position_fixed_top(container, margin=60)
-    header = Gtk.Label()
-    header.set_name("header")
-    container.pack_start(header, False, False, 0)
-    tabs = picker_class.TABS if get_more else ("installed",)
-    picker = picker_class(window, container, tabs)
-    header.set_text(picker.text("obtener" if get_more else "titulo"))
-
-    def on_destroy(_window):
-        if os.path.exists(picker_class.LOCK):
-            os.remove(picker_class.LOCK)
-        Gtk.main_quit()
-
-    window.connect("key-press-event",
-                   lambda _w, e: window.destroy() if e.keyval == Gdk.KEY_Escape else None)
-    window.connect("destroy", on_destroy)
-    window.show_all()
-    picker.show_tab(tabs[0])
-    Gtk.main()

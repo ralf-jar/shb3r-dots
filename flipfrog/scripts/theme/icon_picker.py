@@ -25,7 +25,6 @@ class IconPicker(theme_picker.ThemePicker):
     AUTO_REMOTE_PREVIEW = False
     TEXTS = {
         "titulo": "iconos_titulo",
-        "obtener": "obtener_iconos",
         "card_tooltip": "iconos_card_tooltip",
         "tienda_tooltip": "iconos_tienda_tooltip",
         "ver": "iconos_ver",

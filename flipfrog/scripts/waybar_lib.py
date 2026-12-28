@@ -240,7 +240,6 @@ GROUP_LOCKS = [
     "/tmp/calendar.pid",
     "/tmp/calendar-sync.pid",
     "/tmp/google-fonts.pid",
-    "/tmp/boot-picker.pid",
     "/tmp/firewall-log-viewer.pid",
     "/tmp/firewall-popup.pid",
     "/tmp/services-popup.pid",
