@@ -39,6 +39,8 @@
 !/flipfrog
 # "No molestar" guardado entre reinicios (notifications/dnd_state.py):
 /flipfrog/scripts/notifications/dnd.json
+/flipfrog/scripts/notifications/history-apps.json
+/dunst/dunstrc.d/
 # popup de atajos al iniciar sesión (keybinds_popup.py --welcome):
 /flipfrog/scripts/keybinds/welcome.json
 # datos personales (cuentas, dispositivos, rutas propias) y scripts que no se publican:
