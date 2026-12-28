@@ -25,6 +25,7 @@ CSS_FILE = os.path.join(SCRIPT_DIR, "font_picker.css")
 LOCK = "/tmp/font-picker.pid"
 LIST_HEIGHT = 420
 APPLY_DELAY_MS = 200
+CONFIRM_MS = 3000
 
 
 def _apply(changes):
@@ -68,13 +69,51 @@ class FontPicker:
         self.panel.set_size_request(-1, LIST_HEIGHT)
         container.pack_start(self.panel, True, True, 0)
 
+        self.all_themes_timer = None
+        self.all_themes_btn = Gtk.Button(label=t("fuentes", "todos_los_temas"))
+        self.all_themes_btn.set_tooltip_text(t("fuentes", "todos_los_temas_tooltip"))
+        self.all_themes_btn.get_style_context().add_class("font-panel-reset")
+        self.all_themes_btn.set_margin_top(8)
+        self.all_themes_btn.connect("clicked", self._on_all_themes)
+        container.pack_start(self.all_themes_btn, False, False, 0)
+
         self.window.connect("key-press-event", self._on_key)
         self.window.connect("destroy", self._on_destroy)
         self.window.show_all()
         self.panel.refresh()
         self.panel.search.grab_focus()
 
+    def _on_all_themes(self, _btn):
+        """El primer clic pide confirmar en el mismo botón; el segundo
+        reemplaza la fuente guardada en los temas."""
+        if self.all_themes_timer:
+            self._reset_all_themes()
+            values = dict(self.values)
+
+            def work():
+                count = theme_preset.set_font_in_themes(values["family"], values["size"], values["weight"])
+                GLib.idle_add(self.all_themes_btn.set_label, t("fuentes", "todos_los_temas_listo", n=count))
+
+            common.run_async(work)
+            return
+        count = len(theme_preset.themes_with_preset())
+        if not count:
+            self.all_themes_btn.set_label(t("fuentes", "todos_los_temas_ninguno"))
+            return
+        self.all_themes_btn.set_label(t("fuentes", "todos_los_temas_confirmar", n=count))
+        self.all_themes_btn.get_style_context().add_class("confirm-armed")
+        self.all_themes_timer = GLib.timeout_add(CONFIRM_MS, self._reset_all_themes)
+
+    def _reset_all_themes(self):
+        if self.all_themes_timer:
+            GLib.source_remove(self.all_themes_timer)
+            self.all_themes_timer = None
+        self.all_themes_btn.set_label(t("fuentes", "todos_los_temas"))
+        self.all_themes_btn.get_style_context().remove_class("confirm-armed")
+        return False
+
     def _change(self, **changes):
+        self._reset_all_themes()
         self.values.update(changes)
         self.pending.update(changes)
         if self.timer:
