@@ -24,13 +24,15 @@ def _run(args, timeout=ACTION_TIMEOUT):
         output = (r.stdout or "") + (r.stderr or "")
         failed = r.returncode != 0 or "not available" in output.lower()
     except subprocess.TimeoutExpired as exc:
-        output = (exc.stdout or "") + (exc.stderr or "")
+        # En TimeoutExpired la salida llega en bytes aunque se pida text=True.
+        output = "".join(o.decode(errors="replace") if isinstance(o, bytes) else o or ""
+                         for o in (exc.stdout, exc.stderr)) + "\nTimed out"
         failed = True
-        if not output.strip():
-            output = "Tiempo de espera agotado"
 
     lines = [l.strip() for l in output.strip().splitlines() if l.strip()]
-    message = lines[-1] if lines else ("Listo" if not failed else "Error")
+    # La causa no siempre es la última línea.
+    causes = [l for l in lines if "org.bluez.Error" in l or "not available" in l.lower()]
+    message = (causes or lines or [""])[-1]
     return not failed, message
 
 
