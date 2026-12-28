@@ -18,13 +18,13 @@ window {
 #ab-title {
     color: @myforegroundhover;
     font-weight: 900;
-    font-size: 19px;
+    font-size: 17px;
 }
 
 #ab-count {
     color: @mybackground;
     background-color: alpha(@myforegroundhover, 0.55);
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 800;
     border-radius: 5px;
     padding: 1px 8px;
@@ -75,7 +75,7 @@ window {
 
 .ab-conv-status {
     color: @myforegroundhover;
-    font-size: 14px;
+    font-size: 12px;
 }
 
 .ab-conv-error .ab-conv-status {
@@ -116,14 +116,14 @@ flowboxchild:hover {
 
 .ab-card-author {
     color: @myforeground;
-    font-size: 14px;
+    font-size: 12px;
     font-style: italic;
     opacity: 0.7;
 }
 
 .ab-card-status {
     color: @myforegroundhover;
-    font-size: 13px;
+    font-size: 11px;
 }
 
 .ab-empty {
@@ -136,7 +136,7 @@ flowboxchild:hover {
 .ab-empty-small {
     color: @myforeground;
     font-style: italic;
-    font-size: 14px;
+    font-size: 12px;
     opacity: 0.6;
     padding: 20px 8px;
 }
@@ -155,7 +155,7 @@ flowboxchild:hover {
     box-shadow: none;
     border-radius: 5px;
     font-weight: 700;
-    font-size: 14px;
+    font-size: 12px;
     padding: 5px 0;
     opacity: 0.6;
 }
@@ -194,7 +194,7 @@ flowboxchild:hover {
 
 .ab-chapter-title {
     color: alpha(@myforeground, 0.75);
-    font-size: 14px;
+    font-size: 12px;
 }
 
 .ab-chapter-current .ab-chapter-title {
@@ -204,7 +204,7 @@ flowboxchild:hover {
 
 .ab-chapter-time {
     color: alpha(@myforeground, 0.75);
-    font-size: 14px;
+    font-size: 12px;
     font-family: monospace;
 }
 
@@ -231,7 +231,7 @@ flowboxchild:hover {
 
 .ab-search-info {
     color: alpha(@myforeground, 0.6);
-    font-size: 13px;
+    font-size: 11px;
 }
 
 .ab-search-row {
@@ -241,20 +241,20 @@ flowboxchild:hover {
 
 .ab-search-chapter {
     color: @myforegroundhover;
-    font-size: 13px;
+    font-size: 11px;
     font-weight: 700;
 }
 
 .ab-search-excerpt {
     color: alpha(@myforeground, 0.8);
-    font-size: 14px;
+    font-size: 12px;
 }
 
 #ab-text,
 #ab-text text {
     background-color: transparent;
     color: @myforeground;
-    font-size: 17px;
+    font-size: 15px;
 }
 
 #ab-text text selection {
@@ -269,7 +269,7 @@ flowboxchild:hover {
 
 .ab-time {
     color: @myforeground;
-    font-size: 14px;
+    font-size: 12px;
     font-family: monospace;
     opacity: 0.8;
 }
@@ -281,7 +281,7 @@ flowboxchild:hover {
 
 .ab-left {
     color: @myforeground;
-    font-size: 14px;
+    font-size: 12px;
     opacity: 0.85;
 }
 
@@ -323,7 +323,7 @@ flowboxchild:hover {
 }
 
 .ab-speed-btn {
-    font-size: 14px;
+    font-size: 12px;
     font-weight: 700;
     padding: 4px 6px;
 }

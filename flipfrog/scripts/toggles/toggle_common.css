@@ -42,7 +42,7 @@
    depender de una caja detrás para leerse. */
 .toggle-row-label {
     color: @myforeground;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 600;
 }
 

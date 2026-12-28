@@ -15,7 +15,7 @@ window {
 #sync-title {
     color: @myforegroundhover;
     font-weight: 900;
-    font-size: 19px;
+    font-size: 17px;
 }
 
 #sync-subtitle {
@@ -46,7 +46,7 @@ window {
 .sync-step-title {
     color: @myforegroundhover;
     font-weight: 800;
-    font-size: 16px;
+    font-size: 14px;
 }
 
 .sync-text {
@@ -112,5 +112,5 @@ button:focus {
 .sync-hint {
     color: @myforeground;
     opacity: 0.7;
-    font-size: 13px;
+    font-size: 11px;
 }

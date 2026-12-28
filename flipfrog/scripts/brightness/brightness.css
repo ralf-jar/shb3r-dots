@@ -18,7 +18,7 @@ window {
    parte de esta tarea decidir si se borra o se corrige. */
 #label-title {
     color: @myforegroundhover;
-    font-size: 17px;
+    font-size: 15px;
     margin-bottom: 10px;
     font-weight: 800;
 }
