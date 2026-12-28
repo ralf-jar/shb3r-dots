@@ -336,13 +336,13 @@ def red_module():
 
 
 def _indicator(name, actions):
-    """Ícono que solo existe mientras su fuente trae texto; no_show_all
+    """Ícono que solo existe mientras su fuente trae uno; no_show_all
     para que el show_all() de la barra no lo vuelva a mostrar."""
-    box, label = text_module(name, name, actions)
+    box, image = icon_module(name, name, actions)
     box.set_no_show_all(True)
-    label.show()
-    SOURCES[name].subscribe(lambda value: box.set_visible(bool(value.get("text"))), box)
-    return box, label
+    image.show()
+    SOURCES[name].subscribe(lambda value: box.set_visible(bool(value["icon"])), box)
+    return box, image
 
 
 def vpn_module():

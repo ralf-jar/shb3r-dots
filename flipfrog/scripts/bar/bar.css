@@ -284,12 +284,7 @@ tooltip label {
 #audiobook {
     min-width: 20px;
     margin-right: 2px;
-    font-size: 14px; /* sync_font_size: static */
-}
-
-#vpn,
-#dnd,
-#audiobook {
+    color: @myforeground;
     opacity: 0;
     transition: opacity 200ms ease;
 }
@@ -301,10 +296,6 @@ tooltip label {
 .islas #dnd,
 .islas #audiobook {
     opacity: 1;
-}
-
-#vpn {
-    color: @myforeground;
 }
 
 /* ---- Power ---- */
