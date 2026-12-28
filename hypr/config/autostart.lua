@@ -62,7 +62,7 @@ hl.on("hyprland.start", function ()
     -- --start-minimized, Steam con -silent, ZapFast con --start-hidden
     -- (necesita "Seguir ejecutándose al cerrar la ventana", prendido de fábrica).
     -- name: Vesktop (Discord)
-    hl.exec_cmd("nm-online -q -t 30; vesktop --enable-features=UseOzonePlatform --ozone-platform=wayland --start-minimized")
+    hl.exec_cmd("sleep 5 && nm-online -q -t 30; vesktop --enable-features=UseOzonePlatform --ozone-platform=wayland --start-minimized")
     -- name: Steam
     hl.exec_cmd("steam -silent")
     -- name: ZapFast (WhatsApp)
