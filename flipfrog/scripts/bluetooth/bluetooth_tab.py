@@ -31,8 +31,29 @@ BLUETOOTH_ICON = os.path.join(ICONS_DIR, "bluetooth.svg")
 CLOCK_ICON = os.path.join(ICONS_DIR, "clock.svg")
 
 ICON_SIZE = 22
-BACKGROUND_REFRESH_MS = 4000
+# Tipo que reporta BlueZ -> ícono propio; el resto usa el de Bluetooth.
+DEVICE_ICONS = {
+    "audio-card": "speaker",
+    "audio-headset": "headphones",
+    "audio-headphones": "headphones",
+    "input-gaming": "gamepad",
+    "input-keyboard": "keyboard",
+    "input-mouse": "mouse",
+    "input-tablet": "mouse",
+    "phone": "phone",
+    "computer": "computer",
+    "video-display": "computer",
+}
 
+
+def device_image(kind):
+    name = DEVICE_ICONS.get(kind, "bluetooth")
+    image = svg_icon_image(os.path.join(ICONS_DIR, f"{name}.svg"))
+    image.set_halign(Gtk.Align.CENTER)
+    return image
+
+
+BACKGROUND_REFRESH_MS = 4000
 
 
 class BluetoothTab:
@@ -502,8 +523,7 @@ class BluetoothTab:
         slot.set_size_request(ICON_SIZE, ICON_SIZE)
 
         cached = self._icon_cache.get(mac)
-        icon_name = cached if cached and cached != "none" else "bluetooth"
-        slot.add(Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.SMALL_TOOLBAR))
+        slot.pack_start(device_image(cached), True, True, 0)
 
         if cached is not None or not resolve_icons:
             return slot
@@ -525,7 +545,7 @@ class BluetoothTab:
         # padre no rompe nada, el cache ya quedó completo para la próxima fila.
         for child in slot.get_children():
             slot.remove(child)
-        slot.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.SMALL_TOOLBAR))
+        slot.pack_start(device_image(icon), True, True, 0)
         slot.show_all()
         return False  # GLib.idle_add: correr una sola vez
 

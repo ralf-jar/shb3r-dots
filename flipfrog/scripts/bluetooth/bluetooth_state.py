@@ -55,9 +55,8 @@ def _device_macs(*filter_args):
 
 
 def device_icon(mac):
-    """Ícono real reportado por BlueZ (ej. "audio-headset", "input-gaming")
-    -- ya son nombres de ícono XDG válidos, resuelven directo en el tema
-    de íconos del sistema. None si el dispositivo no reporta ninguno
+    """Tipo que reporta BlueZ (ej. "audio-headset", "input-gaming"), ver
+    bluetooth_tab.DEVICE_ICONS. None si el dispositivo no reporta ninguno
     (típico en BLE sin perfil claro)."""
     r = subprocess.run(["bluetoothctl", "info", mac], capture_output=True, text=True, timeout=INFO_TIMEOUT)
     for line in r.stdout.splitlines():
