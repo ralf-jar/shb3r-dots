@@ -18,8 +18,9 @@ except ImportError:
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
 from i18n import t
 
-ICONS = ["", "", ""]  # sin ondas, media, alta
-MUTED_TEXT = ICONS[0] + "X"
+# SVG propios de bar/icons/: sin ondas, una, dos.
+ICONS = ["ff-volume-low-symbolic", "ff-volume-medium-symbolic", "ff-volume-high-symbolic"]
+MUTED_ICON = "ff-volume-muted-symbolic"
 
 
 def get_default_sink_name():
@@ -48,13 +49,13 @@ def pick_icon(volume):
 def status():
     sink = get_sink_info(get_default_sink_name())
     if sink is None:
-        out = {"text": ICONS[0], "tooltip": t("sonido", "sin_salida_tooltip")}
+        out = {"icon": ICONS[0], "tooltip": t("sonido", "sin_salida_tooltip")}
     else:
         volume = round(next(iter(sink["volume"].values()))["value"] / 65536 * 100)
         muted = sink["mute"]
         desc = sink["description"]
         out = {
-            "text": MUTED_TEXT if muted else pick_icon(volume),
+            "icon": MUTED_ICON if muted else pick_icon(volume),
             "tooltip": f"{volume}% - {desc}",
             "class": "muted" if muted else "",
             "percentage": volume,

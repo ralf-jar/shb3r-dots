@@ -219,6 +219,10 @@ tooltip label {
     padding: 0 10px 0 13px;
 }
 
+#pulseaudio {
+    color: @myforeground;
+}
+
 #pulseaudio,
 #bluetooth,
 #red {
@@ -229,12 +233,14 @@ tooltip label {
     transition: opacity 200ms ease;
 }
 
-#right-cluster label.last {
+#right-cluster .last {
     margin-right: 0;
 }
 
 #right-cluster.hover label,
-.islas #right-cluster label {
+#right-cluster.hover #pulseaudio,
+.islas #right-cluster label,
+.islas #pulseaudio {
     opacity: 1;
 }
 

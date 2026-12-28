@@ -32,6 +32,7 @@ import vpn_status
 FROG_GIF = os.path.normpath(os.path.join(SCRIPTS_DIR, "..", "themer", "105651-Transparent.gif"))
 FROG_SIZE = 24
 FROG_ORANGE = b"\xff\x63\x00"
+VOLUME_ICON_SIZE = 16
 POWER_ICON = ""
 PREV_ICON = "⏮"
 NEXT_ICON = "⏭"
@@ -298,11 +299,22 @@ def sysmon_module():
 
 
 def pulseaudio_module():
-    return text_module("pulseaudio", "pulseaudio", {
+    image = Gtk.Image()
+    image.set_name("pulseaudio")
+    image.set_pixel_size(VOLUME_ICON_SIZE)
+    box = clickable(image, {
         1: lambda: run(_py("audio/volume-simple.py")),
         2: lambda: run(_py("audio/sink-selector.py")),
         3: lambda: run(_py("audio/mixer.py")),
     }, scroll=lambda d: run(_py("audio/scroll-volume.py", "up" if d > 0 else "down")))
+
+    def update(value):
+        image.set_from_icon_name(value["icon"], Gtk.IconSize.MENU)
+        image.set_pixel_size(VOLUME_ICON_SIZE)
+        box.set_tooltip_text(value["tooltip"])
+
+    SOURCES["pulseaudio"].subscribe(update, box)
+    return box, image
 
 
 def bluetooth_module():
